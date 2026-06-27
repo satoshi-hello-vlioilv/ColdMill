@@ -1,0 +1,2330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圧延機シミュレータ (Pro Edition v5.0 - Advanced Physics)</title>
+<!-- FontAwesome CDN -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+body { margin: 0; overflow: hidden; font-family: "Segoe UI", "Meiryo", sans-serif; background-color: #eef2f5; }
+
+#canvas-container {
+position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0;
+}
+canvas { display: block; }
+
+/* --- UI Panel Styling --- */
+#ui-panel {
+position: absolute; top: 15px; left: 15px; width: 340px;
+background: rgba(255, 255, 255, 0.96);
+color: #333; border-radius: 8px;
+box-shadow: 0 4px 25px rgba(0,0,0,0.15);
+border: 1px solid #dcdcdc; user-select: none;
+max-height: 94vh; overflow-y: auto;
+z-index: 10; padding-bottom: 10px;
+}
+
+#ui-panel::-webkit-scrollbar { width: 6px; }
+#ui-panel::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 3px; }
+
+.main-header {
+padding: 12px 15px;
+background: #2c3e50;
+color: white; border-radius: 8px 8px 0 0;
+display: flex; justify-content: space-between; align-items: center;
+}
+.app-title { font-weight: 700; font-size: 16px; letter-spacing: 0.5px; }
+
+.dashboard {
+background: #f8f9fa; border-bottom: 1px solid #e0e0e0;
+padding: 10px 5px;
+display: grid;
+grid-template-columns: 1fr 1fr 1fr 1fr;
+gap: 2px;
+text-align: center;
+}
+.dash-item { display: flex; flex-direction: column; }
+.dash-label { font-size: 9px; color: #7f8c8d; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.dash-val { font-family: "Consolas", monospace; font-size: 13px; font-weight: 700; color: #2c3e50; }
+.dash-unit { font-size: 9px; color: #999; }
+
+.acc-header {
+background: #fff;
+padding: 12px 15px;
+cursor: pointer;
+font-weight: 600; font-size: 13px; color: #34495e;
+border-bottom: 1px solid #eee; border-top: 1px solid #eee;
+display: flex; justify-content: space-between; align-items: center;
+transition: background 0.2s;
+}
+.acc-header:first-child { border-top: none; }
+.acc-header:hover { background: #f4f6f7; color: #2980b9; }
+.acc-header i { width: 20px; text-align: center; margin-right: 5px; color: #7f8c8d; }
+.acc-header .fa-chevron-down { font-size: 10px; transition: transform 0.3s; }
+.acc-header.active .fa-chevron-down { transform: rotate(180deg); }
+
+.acc-body { display: none; padding: 15px; background: #fff; }
+.acc-body.show { display: block; }
+
+.row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.row-col { display: flex; flex-direction: column; margin-bottom: 12px; }
+
+label { font-size: 12px; font-weight: 600; color: #555; display: flex; align-items: center; }
+label i { margin-right: 6px; color: #888; font-size: 11px; }
+
+input[type="range"] { width: 100%; cursor: pointer; height: 4px; background: #ddd; border-radius: 2px; appearance: none; margin-top: 5px;}
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; background: #2980b9; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+
+input[type="number"] {
+width: 60px; padding: 5px; text-align: right;
+border: 1px solid #ccc; border-radius: 4px;
+font-weight: 600; color: #333; font-family: "Consolas", monospace; font-size: 13px;
+}
+
+.range-meta { display: flex; justify-content: space-between; font-size: 10px; color: #999; margin-top: 2px; font-family: sans-serif; }
+
+.btn {
+width: 100%; padding: 10px; border: none; border-radius: 4px;
+font-size: 13px; font-weight: 600; cursor: pointer;
+display: flex; align-items: center; justify-content: center; gap: 8px;
+transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+.btn:active { transform: translateY(1px); box-shadow: none; }
+.btn-primary { background: #27ae60; color: white; }
+.btn-primary:hover { background: #219150; }
+.btn-stop { background: #c0392b; color: white; }
+.btn-stop:hover { background: #a93226; }
+.btn-secondary { background: #ecf0f1; color: #555; border: 1px solid #bdc3c7; }
+.btn-secondary:hover { background: #dde1e3; }
+.btn-action { background: #3498db; color: white; margin-top: 5px; }
+.btn-action:hover { background: #2980b9; }
+.btn-danger { background: #e74c3c; color: white; }
+
+/* Break Button */
+.btn-break { background: #d35400; color: white; margin-top:5px; transition: all 0.3s;}
+.btn-break:hover { background: #e67e22; }
+.btn-break.active { animation: pulse 1s infinite; background: #c0392b; }
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+
+#selection-panel { border-left: 4px solid #f39c12; background: #fdfefe; }
+#selection-header { background: #fef9e7; color: #d35400; }
+
+.toggle-group { display: flex; gap: 10px; margin-bottom: 5px; flex-wrap: wrap; }
+.toggle-item {
+display: flex; align-items: center; font-size: 11px; cursor: pointer;
+background: #f1f1f1; padding: 4px 8px; border-radius: 12px; border: 1px solid #ddd;
+}
+.toggle-item input { margin-right: 5px; }
+.toggle-item:hover { background: #e9e9e9; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+/* Curve Editor */
+.curve-controls { display: flex; gap: 5px; margin-bottom: 5px; }
+.btn-curve-mode {
+flex: 1; padding: 5px; font-size: 11px; background: #ecf0f1; border: 1px solid #ddd;
+cursor: pointer; border-radius: 4px; text-align: center;
+}
+.btn-curve-mode.active { background: #3498db; color: white; border-color: #2980b9; }
+#curve-canvas {
+background: #fbfbfb; border: 1px solid #ccc; border-radius: 4px;
+cursor: crosshair; display: block; margin-bottom: 5px;
+}
+.axis-label { font-size: 9px; color: #888; display: flex; justify-content: space-between; }
+
+/* Mark List */
+.mark-list {
+font-size: 11px; width: 100%; border-collapse: collapse; margin-top: 5px;
+}
+.mark-list th { background: #f4f6f7; color: #555; font-weight: 600; text-align: left; padding: 4px; border-bottom: 1px solid #ddd; }
+.mark-list td { padding: 4px; border-bottom: 1px solid #eee; font-family: "Consolas", monospace; color: #333; }
+.mark-list tr:last-child td { border-bottom: none; }
+.status-badge { font-size:9px; padding:2px 4px; border-radius:3px; color:white; font-weight:bold;}
+.status-active { background:#e67e22; }
+.status-wound { background:#27ae60; }
+.rec-fixed { color: #27ae60; font-weight: bold; }
+</style>
+
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="ui-panel">
+<!-- 1. Header & Start -->
+<div class="main-header">
+<div class="app-title"><i class="fa-solid fa-industry"></i> 圧延機シミュレータ</div>
+</div>
+
+<div style="padding: 10px 15px; background: #fff;">
+<button class="btn btn-primary" id="btn-start">
+<i class="fa-solid fa-play"></i> 運転開始 (START)
+</button>
+</div>
+
+<!-- 2. Dashboard -->
+
+<div class="dashboard">
+<div class="dash-item">
+<span class="dash-label">入側速度</span>
+<div><span id="val-vin" class="dash-val">0</span> <span class="dash-unit">mpm</span></div>
+</div>
+<div class="dash-item">
+<span class="dash-label">出側速度</span>
+<div><span id="val-vout" class="dash-val">0</span> <span class="dash-unit">mpm</span></div>
+</div>
+<div class="dash-item">
+<span class="dash-label">圧延荷重(Calc)</span>
+<div><span id="disp-force" class="dash-val" style="color:#c0392b">0</span> <span class="dash-unit">ton</span></div>
+</div>
+<div class="dash-item">
+<span class="dash-label">圧下率</span>
+<div><span id="disp-red" class="dash-val" style="color:#2980b9">0.0</span> <span class="dash-unit">%</span></div>
+</div>
+</div>
+
+<!-- 3. Operation Menu -->
+
+<div class="acc-header active" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-sliders"></i> 操業設定 (Operation)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body show">
+<div class="row-col">
+<div class="row">
+<label><i class="fa-solid fa-gauge-high"></i> 設定速度 (出側)</label>
+<span style="font-family:Consolas; font-weight:bold; color:#2980b9;" id="disp-speed-val">300</span>
+</div>
+<input type="range" id="inp-speed" min="0" max="1500" value="300" step="10">
+<div class="range-meta"><span>0 mpm</span><span>1500 mpm</span></div>
+</div>
+
+<!-- Strip Width -->
+<div class="row-col">
+<div class="row">
+<label><i class="fa-solid fa-ruler-horizontal"></i> 板幅 (Width)</label>
+<span style="font-family:Consolas; font-weight:bold; color:#d35400;" id="disp-width-val">1000</span>
+</div>
+<input type="range" id="inp-width" min="800" max="1600" value="1000" step="50">
+<div class="range-meta"><span>800 mm</span><span>1600 mm</span></div>
+</div>
+
+<!-- 材質選択 -->
+<div class="row-col" style="background:#f0f8ff; padding:8px; border-radius:4px; border:1px solid #d0e8ff; margin-bottom:8px;">
+<div class="row">
+<label style="color:#2c3e50; font-size:12px; font-weight:700;"><i class="fa-solid fa-atom"></i> 材質選択 (Material)</label>
+</div>
+<div class="row">
+<label style="font-size:11px;">合金種類</label>
+<select id="sel-alloy" style="padding:4px; border:1px solid #ccc; border-radius:4px; font-size:11px; font-family:Consolas;">
+<!-- Options will be populated by JS -->
+</select>
+</div>
+<div class="row">
+<label style="font-size:11px;">質別</label>
+<select id="sel-temper" style="padding:4px; border:1px solid #ccc; border-radius:4px; font-size:11px; font-family:Consolas;">
+<!-- Options will be populated by JS -->
+</select>
+</div>
+<div style="font-size:9px; color:#666; margin-top:4px; text-align:center;" id="material-info">
+変形抵抗: <span id="disp-k0" style="font-family:Consolas; font-weight:bold; color:#e74c3c;">110</span> MPa
+</div>
+</div>
+
+<div class="row">
+    <label><i class="fa-solid fa-arrow-right-to-bracket"></i> 入側板厚</label>
+    <div>
+        <input type="number" id="inp-th-in" value="1.39" step="0.1" min="0.1"> <span style="font-size:11px">mm</span>
+    </div>
+</div>
+
+<div class="row">
+    <label><i class="fa-solid fa-arrows-up-down-left-right"></i> 目標板厚 (Gap)</label>
+    <div>
+        <input type="number" id="inp-gap" value="1.00" step="0.05" min="0.05"> <span style="font-size:11px">mm</span>
+    </div>
+</div>
+
+<div class="row">
+     <label><i class="fa-solid fa-droplet"></i> クーラント (Coolant)</label>
+     <label class="toggle-item"><input type="checkbox" id="chk-coolant"> 注油 ON</label>
+</div>
+
+<!-- クーラント詳細設定 -->
+<div id="coolant-details" style="background:#f0f8ff; padding:8px; border-radius:4px; border:1px solid #d0e8ff; margin-top:8px;">
+<div style="font-size:11px; font-weight:600; color:#2c3e50; margin-bottom:6px;">
+<i class="fa-solid fa-sliders"></i> クーラント詳細設定
+</div>
+
+<!-- 流量調整 -->
+<div class="row-col">
+<div class="row">
+<label style="font-size:11px;"><i class="fa-solid fa-flask"></i> 流量</label>
+<span style="font-family:Consolas; font-weight:bold; color:#3498db; font-size:11px;" id="disp-flow-val">30</span>
+<span style="font-size:9px; color:#888;">%</span>
+</div>
+<input type="range" id="inp-coolant-flow" min="10" max="100" value="30" step="5">
+<div class="range-meta"><span>10%</span><span>100%</span></div>
+</div>
+
+<!-- 勢い調整 -->
+<div class="row-col">
+<div class="row">
+<label style="font-size:11px;"><i class="fa-solid fa-gauge"></i> 勢い</label>
+<span style="font-family:Consolas; font-weight:bold; color:#e74c3c; font-size:11px;" id="disp-velocity-val">30</span>
+<span style="font-size:9px; color:#888;">%</span>
+</div>
+<input type="range" id="inp-coolant-velocity" min="10" max="100" value="30" step="5">
+<div class="range-meta"><span>10%</span><span>100%</span></div>
+</div>
+
+<!-- 出側噴出角度調整 -->
+<div class="row-col">
+<div class="row">
+<label style="font-size:11px;"><i class="fa-solid fa-angle-right"></i> 出側角度</label>
+<span style="font-family:Consolas; font-weight:bold; color:#27ae60; font-size:11px;" id="disp-angle-val">0</span>
+<span style="font-size:9px; color:#888;">°</span>
+</div>
+<input type="range" id="inp-coolant-angle" min="-90" max="90" value="0" step="5">
+<div class="range-meta"><span>-90° (内)</span><span>0° (平行)</span><span>+90° (外)</span></div>
+</div>
+</div>
+
+<!-- Thermal Toggle -->
+<div class="row">
+     <label style="color:#e74c3c"><i class="fa-solid fa-fire"></i> サーマル表示 (Heat)</label>
+     <label class="toggle-item"><input type="checkbox" id="chk-thermal"> ON</label>
+</div>
+
+<button class="btn btn-secondary" id="btn-reset" style="margin-top:10px;">
+    <i class="fa-solid fa-rotate-left"></i> 設定リセット (Reset)
+</button>
+</div>
+
+<!-- 4. Trouble Simulation -->
+
+<div class="acc-header" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-triangle-exclamation"></i> 異常発生テスト (Trouble)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body">
+<div style="font-size:11px; color:#555; margin-bottom:8px;">
+※運転中に破断信号を与え、自動停止と板詰まり(Cobble)の挙動を確認します。
+</div>
+
+<div class="row">
+    <label>検知遅れ時間 (Lag)</label>
+    <div>
+        <input type="number" id="inp-break-lag" value="0.5" step="0.1" min="0.1" style="width:40px;"> <span style="font-size:10px">sec</span>
+    </div>
+</div>
+
+<button class="btn btn-break" id="btn-break">
+    <i class="fa-solid fa-bolt"></i> ストリップ破断 信号入力
+</button>
+
+<div id="break-status-msg" style="margin-top:5px; text-align:center; font-size:10px; color:#d35400; display:none; font-weight:bold;">
+    ⚠ 破断検知 - 非常停止シーケンス作動中
+</div>
+</div>
+
+<!-- Marking System -->
+
+<div class="acc-header" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-thumbtack"></i> マーキング追跡 (Marking)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body">
+<div class="row">
+<label style="color:#e74c3c"><i class="fa-solid fa-bullseye"></i> マーキングモード</label>
+<label class="toggle-item"><input type="checkbox" id="chk-marking-mode"> Click to Mark</label>
+</div>
+<table class="mark-list" id="mark-table">
+<thead>
+<tr><th>Status</th><th>Length (m)</th><th>Rec. OD</th></tr>
+</thead>
+<tbody id="mark-list-body"></tbody>
+</table>
+<div id="mark-empty-msg" style="text-align:center; color:#ccc; padding:10px; font-size:10px;">No markers</div>
+<button class="btn btn-secondary" id="btn-clear-marks" style="margin-top:5px; padding:5px; font-size:11px;">
+<i class="fa-solid fa-eraser"></i> 全消去
+</button>
+</div>
+
+<!-- Speed Profile -->
+
+<div class="acc-header" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-chart-line"></i> 速度プロファイル (Speed Profile)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body">
+<div class="curve-controls">
+<div class="btn-curve-mode active" id="btn-mode-accel">加速 (Accel)</div>
+<div class="btn-curve-mode" id="btn-mode-decel">減速 (Decel)</div>
+</div>
+<canvas id="curve-canvas" width="310" height="150"></canvas>
+<div class="axis-label" style="margin-bottom:8px;">
+<span>Time (0%)</span>
+<span>Time (100%)</span>
+</div>
+<div class="row">
+<label>所要時間 (Duration)</label>
+<div>
+<input type="number" id="inp-ramp-time" value="5.0" step="0.5" min="1.0"> <span style="font-size:11px">sec</span>
+</div>
+</div>
+</div>
+
+<!-- Shape Control -->
+
+<div class="acc-header" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-wave-square"></i> 形状制御 (Flatness)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body">
+<div class="toggle-group">
+<label class="toggle-item"><input type="checkbox" id="chk-center"> 中伸び</label>
+<label class="toggle-item"><input type="checkbox" id="chk-quarter"> クォーター</label>
+<label class="toggle-item"><input type="checkbox" id="chk-edge"> 耳伸び</label>
+</div>
+<div class="row-col">
+<label>急峻度 (Intensity)</label>
+<input type="range" id="inp-shape-amp" min="0" max="100" value="50">
+</div>
+<div class="row-col">
+<label>ピッチ (Frequency)</label>
+<input type="range" id="inp-shape-freq" min="10" max="150" value="50">
+</div>
+</div>
+
+<!-- Edit Objects -->
+
+<div class="acc-header" onclick="toggleAcc(this)">
+<span><i class="fa-solid fa-pen-to-square"></i> 設備編集 (Edit)</span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body">
+<div class="grid-2">
+<button class="btn btn-secondary" id="btn-add-guide"><i class="fa-solid fa-plus"></i> ガイド</button>
+<button class="btn btn-secondary" id="btn-add-aux"><i class="fa-solid fa-plus"></i> 付帯設備</button>
+</div>
+<button class="btn btn-action" id="btn-export">
+<i class="fa-solid fa-file-code"></i> 設定書出 (Log)
+</button>
+</div>
+
+<!-- Selection Panel -->
+
+<div class="acc-header" id="header-selection" style="display:none; background:#fef9e7; color:#d35400;" onclick="toggleAcc(this)">
+<span><i class="fa-regular fa-hand-pointer"></i> 選択中: <span id="sel-name-header">Object</span></span>
+<i class="fa-solid fa-chevron-down"></i>
+</div>
+<div class="acc-body" id="body-selection" style="background:#fdfefe; border-left:4px solid #f39c12;">
+<div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+<span id="sel-name" style="font-weight:700;">Name</span>
+<span id="sel-type" style="font-size:10px; background:#eee; padding:2px 5px; border-radius:3px;">TYPE</span>
+</div>
+<div id="sel-info-drive" style="font-size:10px; color:#777; margin-bottom:8px; display:none;">
+<i class="fa-solid fa-gear"></i> 駆動方式: <span id="sel-drive-val" style="font-weight:bold;">FREE</span>
+</div>
+<div id="ctrl-standard-opts" style="display:none;">
+<div class="row"><label>直径 (mm)</label><input type="number" id="sel-dia" step="10" min="100"></div>
+<div id="ctrl-pass-opts" style="margin-top:5px; padding-top:5px; border-top:1px dashed #ddd;">
+<div class="row"><label>通板パス</label><button class="btn btn-secondary" id="btn-toggle-pass" style="width:auto; padding:3px 8px; font-size:11px;">切替</button></div>
+<div id="lbl-pass" style="text-align:right; font-size:10px; color:#888;">現在: OVER</div>
+</div>
+</div>
+<div id="ctrl-aux-opts" style="display:none;">
+<div id="ctrl-aux-size" style="display:none; margin-bottom:5px;">
+<div class="grid-2">
+<div class="row"><label>幅 (W)</label><input type="number" id="sel-aux-w"></div>
+<div class="row"><label>高 (H)</label><input type="number" id="sel-aux-h"></div>
+</div>
+<div class="row"><label>奥 (D)</label><input type="number" id="sel-aux-d"></div>
+</div>
+<div class="row-col"><label>透明度 (Opacity)</label><input type="range" id="sel-aux-op" min="0" max="100" step="5"></div>
+<div class="row"><label>色 (Color)</label> <input type="color" id="sel-aux-col" style="border:none; background:none; height:25px;"></div>
+</div>
+<button class="btn btn-danger" id="btn-delete-obj" style="display:none; margin-top:10px;">
+<i class="fa-solid fa-trash"></i> 削除 (Delete)
+</button>
+</div>
+
+</div>
+
+<script>
+function toggleAcc(header) {
+header.classList.toggle('active');
+const body = header.nextElementSibling;
+if(body.classList.contains('show')){
+body.classList.remove('show');
+} else {
+body.classList.add('show');
+}
+}
+</script>
+
+<script type="importmap">
+{
+"imports": {
+"three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+"three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+const CONFIG = {
+REAL_MAX_DIA: 1500.0,
+REAL_MIN_DIA: 560.0,
+REAL_CORE_ID: 508.0,
+REAL_WIDTH: 1800.0, // Roll barrel width
+WR_DIA_MM: 550.0,
+BR_DIA_MM: 1350.0,
+GUIDE_DIA_MM: 200.0,
+MM_TO_UNIT: 32.0 / 1500.0,
+MIN_VISUAL_THICKNESS: 0.15
+};
+
+const SC = {
+WIDTH: CONFIG.REAL_WIDTH * CONFIG.MM_TO_UNIT,
+CORE_R: (CONFIG.REAL_CORE_ID / 2) * CONFIG.MM_TO_UNIT,
+WR_DIA: CONFIG.WR_DIA_MM * CONFIG.MM_TO_UNIT,
+BR_DIA: CONFIG.BR_DIA_MM * CONFIG.MM_TO_UNIT,
+GUIDE_DIA: CONFIG.GUIDE_DIA_MM * CONFIG.MM_TO_UNIT
+};
+
+// --- ADVANCED THERMAL SIMULATION ---
+// 1D numerical simulation for heat along roll width
+class AdvancedThermalModel {
+    constructor(resolution = 128) {
+        this.resolution = resolution;
+        this.temps = new Float32Array(resolution).fill(0);
+        
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = 1; 
+        this.canvas.height = resolution; 
+        this.ctx = this.canvas.getContext('2d');
+        
+        this.texture = new THREE.CanvasTexture(this.canvas);
+        this.texture.colorSpace = THREE.SRGBColorSpace;
+        this.texture.minFilter = THREE.LinearFilter;
+        this.texture.magFilter = THREE.LinearFilter;
+    }
+
+    update(dt, heatInputs, diffusion, cooling) {
+        const res = this.resolution;
+        const newTemps = new Float32Array(res);
+        
+        for(let i = 0; i < res; i++) {
+            let t = this.temps[i];
+            const pos = i / res;
+
+            // Heat Input: Check if position falls within any heat zone
+            let inputRate = 0;
+            for(let input of heatInputs) {
+                // Hard edges for strip
+                if (pos >= input.start && pos <= input.end) {
+                    inputRate += input.intensity;
+                }
+            }
+            t += inputRate * dt;
+
+            // Diffusion (Spreading)
+            const left = (i > 0) ? this.temps[i-1] : t;
+            const right = (i < res - 1) ? this.temps[i+1] : t;
+            const laplacian = (left + right - 2 * t);
+            t += laplacian * diffusion * dt * 50.0;
+
+            // Cooling
+            t -= t * cooling * dt;
+
+            newTemps[i] = Math.max(0, Math.min(1.5, t));
+        }
+        
+        this.temps = newTemps;
+        this.drawToCanvas();
+    }
+
+    drawToCanvas() {
+        const h = this.canvas.height;
+        const ctx = this.ctx;
+        const imgData = ctx.createImageData(1, h);
+        const data = imgData.data; 
+
+        for (let y = 0; y < h; y++) {
+            const t = this.temps[y];
+            let r=0, g=0, b=0;
+            
+            // Heat Gradient: Black -> Dark Red -> Red -> Orange -> Yellow
+            if (t < 0.15) {
+                r = (t / 0.15) * 80; // Fade to dark red
+            } else if (t < 0.4) {
+                r = 80 + ((t-0.15)/0.25) * 175; // To full red
+            } else if (t < 0.7) {
+                r = 255; g = ((t-0.4)/0.3) * 165; // To orange
+            } else {
+                r = 255; g = 165 + ((t-0.7)/0.5) * 90; b = ((t-0.7)/0.5) * 100; // To yellow
+            }
+
+            const index = (y) * 4;
+            data[index] = Math.min(255, r);
+            data[index+1] = Math.min(255, g);
+            data[index+2] = Math.min(255, b);
+            data[index+3] = 255; 
+        }
+        
+        ctx.putImageData(imgData, 0, 0);
+        this.texture.needsUpdate = true;
+    }
+
+    reset() {
+        this.temps.fill(0);
+        this.drawToCanvas();
+    }
+}
+
+
+// === アルミニウム材質データベース ===
+class AluminumDatabase {
+static getMaterialData() {
+return {
+'1100': {
+name: 'A1100 (純アルミニウム)',
+tempers: {
+'O': { k0: 55, n: 0.20, desc: '焼鈍材' },
+'H12': { k0: 75, n: 0.15, desc: '1/4硬質' },
+'H14': { k0: 95, n: 0.12, desc: '1/2硬質' },
+'H16': { k0: 115, n: 0.10, desc: '3/4硬質' },
+'H18': { k0: 135, n: 0.08, desc: '硬質' }
+}
+},
+'3003': {
+name: 'A3003 (Al-Mn系)',
+tempers: {
+'O': { k0: 80, n: 0.22, desc: '焼鈍材' },
+'H12': { k0: 110, n: 0.16, desc: '1/4硬質' },
+'H14': { k0: 135, n: 0.13, desc: '1/2硬質' },
+'H16': { k0: 160, n: 0.11, desc: '3/4硬質' },
+'H18': { k0: 185, n: 0.09, desc: '硬質' }
+}
+},
+'4045': {
+name: 'A4045 (Al-Si系)',
+tempers: {
+'O': { k0: 70, n: 0.20, desc: '焼鈍材' },
+'H12': { k0: 95, n: 0.15, desc: '1/4硬質' },
+'H14': { k0: 115, n: 0.12, desc: '1/2硬質' }
+}
+},
+'5052': {
+name: 'A5052 (Al-Mg系)',
+tempers: {
+'O': { k0: 110, n: 0.24, desc: '焼鈍材' },
+'H24': { k0: 165, n: 0.14, desc: '1/2硬質(安定化)' },
+'H32': { k0: 175, n: 0.13, desc: '1/4硬質(安定化)' },
+'H34': { k0: 195, n: 0.11, desc: '1/2硬質(安定化)' },
+'H36': { k0: 215, n: 0.10, desc: '3/4硬質(安定化)' },
+'H38': { k0: 235, n: 0.08, desc: '硬質(安定化)' }
+}
+},
+'6061': {
+name: 'A6061 (Al-Mg-Si系)',
+tempers: {
+'O': { k0: 90, n: 0.20, desc: '焼鈍材' },
+'T4': { k0: 180, n: 0.16, desc: '溶体化処理材' },
+'T6': { k0: 280, n: 0.10, desc: '溶体化+人工時効' }
+}
+},
+'7075': {
+name: 'A7075 (Al-Zn-Mg-Cu系)',
+tempers: {
+'O': { k0: 140, n: 0.18, desc: '焼鈍材' },
+'T6': { k0: 420, n: 0.08, desc: '溶体化+人工時効' },
+'T73': { k0: 360, n: 0.10, desc: '過時効' }
+}
+}
+};
+}
+
+static getAlloyList() {
+return Object.keys(this.getMaterialData());
+}
+
+static getTemperList(alloy) {
+const data = this.getMaterialData();
+if (!data[alloy]) return [];
+return Object.keys(data[alloy].tempers);
+}
+
+static getMaterialProperties(alloy, temper) {
+const data = this.getMaterialData();
+if (!data[alloy] || !data[alloy].tempers[temper]) {
+return { k0: 140, n: 0.15, desc: 'デフォルト' };
+}
+return data[alloy].tempers[temper];
+}
+
+static getAlloyName(alloy) {
+const data = this.getMaterialData();
+return data[alloy] ? data[alloy].name : '';
+}
+}
+
+class SimulationState {
+constructor() {
+this.isRunning = false;
+this.speedMpm = 0;
+this.targetSpeed = 300;
+this.thInMm = 1.39;
+this.gapMm = 1.00;
+this.stripWidthMm = 1000;
+
+// 材質選択
+this.materialAlloy = '5052';
+this.materialTemper = 'O';
+
+this.rampTotalTime = 5.0;
+this.rampStartTime = 0;
+this.rampStartSpeed = 0;
+this.rampTargetSpeed = 0;
+this.isRamping = false;
+
+this.accelPoints = [{x:0, y:0}, {x:0.3, y:0.2}, {x:0.7, y:0.8}, {x:1, y:1}];
+this.decelPoints = [{x:0, y:1}, {x:0.3, y:0.8}, {x:0.7, y:0.2}, {x:1, y:0}];
+
+this.coolantOn = false;
+this.coolantFlowRate = 0.3;
+this.coolantExitAngle = 0;
+this.coolantVelocity = 0.3;
+this.showThermal = false; 
+
+this.markingMode = false;
+this.marks = [];
+this.distWoundM = 0.0;
+
+this.isStripBroken = false;
+this.isEmergencyStopping = false;
+this.breakSignalTime = 0;
+this.breakLagSeconds = 0.5;
+this.accumulatedFeedAfterBreakUnit = 0;
+this.exitTailDistUnit = 0;
+
+this.flatness = {
+center: false, quarter: false, edge: false,
+intensity: 0.5, frequency: 5.0, widthFocus: 3.0, phaseOffset: 0
+};
+
+this.objects = {
+coilIn: null, coilOut: null, millRolls: {}, chocks: {},
+guides: [], auxiliaries: []
+};
+
+this.physics = {
+vInMpm: 0, vOutMpm: 0, rpmIn: 0, rpmOut: 0, rpmWr: 0, reduction: 0,
+rollingForceTon: 0
+};
+
+this.selectedObj = null;
+}
+}
+
+// --- UTILITIES ---
+
+class CurveEditor {
+constructor(canvasId, state) {
+this.canvas = document.getElementById(canvasId);
+this.ctx = this.canvas.getContext('2d');
+this.state = state;
+this.mode = 'accel';
+this.padding = 20;
+this.width = this.canvas.width; this.height = this.canvas.height;
+this.dragIdx = -1;
+this.canvas.addEventListener('mousedown', e => this.onDown(e));
+this.canvas.addEventListener('mousemove', e => this.onMove(e));
+window.addEventListener('mouseup', e => this.onUp(e));
+document.getElementById('btn-mode-accel').onclick = () => this.setMode('accel');
+document.getElementById('btn-mode-decel').onclick = () => this.setMode('decel');
+this.draw();
+}
+setMode(mode) {
+this.mode = mode;
+document.getElementById('btn-mode-accel').classList.toggle('active', mode==='accel');
+document.getElementById('btn-mode-decel').classList.toggle('active', mode==='decel');
+this.draw();
+}
+getPoints() { return this.mode === 'accel' ? this.state.accelPoints : this.state.decelPoints; }
+draw() {
+const ctx = this.ctx;
+ctx.clearRect(0,0, this.width, this.height);
+ctx.strokeStyle = '#eee'; ctx.lineWidth = 1; ctx.beginPath();
+for(let i=0; i<=4; i++) {
+const x = this.toScreenX(i/4); ctx.moveTo(x, this.padding); ctx.lineTo(x, this.height-this.padding);
+const y = this.toScreenY(i/4); ctx.moveTo(this.padding, y); ctx.lineTo(this.width-this.padding, y);
+}
+ctx.stroke();
+const pts = this.getPoints();
+ctx.strokeStyle = this.mode === 'accel' ? '#27ae60' : '#c0392b';
+ctx.lineWidth = 3; ctx.beginPath();
+ctx.moveTo(this.toScreenX(pts[0].x), this.toScreenY(pts[0].y));
+for(let i=1; i<pts.length; i++) ctx.lineTo(this.toScreenX(pts[i].x), this.toScreenY(pts[i].y));
+ctx.stroke();
+pts.forEach((p, i) => {
+ctx.fillStyle = '#fff'; ctx.strokeStyle = '#555'; ctx.lineWidth = 1;
+const sx = this.toScreenX(p.x); const sy = this.toScreenY(p.y);
+ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+if (i===0 || i===pts.length-1) { ctx.fillStyle='#555'; ctx.beginPath(); ctx.arc(sx, sy, 2, 0, Math.PI*2); ctx.fill(); }
+});
+}
+toScreenX(val) { return this.padding + val * (this.width - 2*this.padding); }
+toScreenY(val) { return this.height - this.padding - val * (this.height - 2*this.padding); }
+fromScreenX(sx) { return Math.max(0, Math.min(1, (sx - this.padding) / (this.width - 2*this.padding))); }
+fromScreenY(sy) { return Math.max(0, Math.min(1, (this.height - this.padding - sy) / (this.height - 2*this.padding))); }
+onDown(e) {
+const rect = this.canvas.getBoundingClientRect();
+const mx = e.clientX - rect.left; const my = e.clientY - rect.top;
+const pts = this.getPoints();
+this.dragIdx = -1;
+pts.forEach((p, i) => {
+if (i===0 || i===pts.length-1) return;
+const sx = this.toScreenX(p.x); const sy = this.toScreenY(p.y);
+if (Math.hypot(sx-mx, sy-my) < 8) this.dragIdx = i;
+});
+}
+onMove(e) {
+if (this.dragIdx !== -1) {
+const rect = this.canvas.getBoundingClientRect();
+const mx = e.clientX - rect.left; const my = e.clientY - rect.top;
+const pts = this.getPoints();
+pts[this.dragIdx].x = this.fromScreenX(mx);
+pts[this.dragIdx].y = this.fromScreenY(my);
+const p = pts[this.dragIdx];
+if (p.x < pts[this.dragIdx-1].x) p.x = pts[this.dragIdx-1].x + 0.01;
+if (p.x > pts[this.dragIdx+1].x) p.x = pts[this.dragIdx+1].x - 0.01;
+this.draw();
+}
+}
+onUp() { this.dragIdx = -1; }
+getValueAt(ratio) {
+const pts = this.state.isRamping ? (this.state.rampTargetSpeed > 0 ? this.state.accelPoints : this.state.decelPoints) : this.state.accelPoints;
+if (ratio <= 0) return pts[0].y;
+if (ratio >= 1) return pts[pts.length-1].y;
+for (let i=0; i<pts.length-1; i++) {
+if (ratio >= pts[i].x && ratio <= pts[i+1].x) {
+const range = pts[i+1].x - pts[i].x;
+const norm = (ratio - pts[i].x) / range;
+return pts[i].y + norm * (pts[i+1].y - pts[i].y);
+}
+}
+return pts[pts.length-1].y;
+}
+}
+
+const MaterialStore = {
+textures: {}, materials: {},
+getSteelTexture() {
+if (this.textures.steel) return this.textures.steel;
+const canvas = document.createElement('canvas');
+canvas.width = 512; canvas.height = 512;
+const ctx = canvas.getContext('2d');
+ctx.fillStyle = '#b8b8b8'; ctx.fillRect(0, 0, 512, 512);
+for(let i=0; i<1000; i++) {
+ctx.fillStyle = Math.random() > 0.5 ? '#cccccc' : '#a0a0a0';
+ctx.globalAlpha = 0.05;
+ctx.fillRect(0, Math.random() * 512, Math.random() * 512, 1);
+}
+ctx.fillStyle = '#999999'; ctx.globalAlpha = 0.4;
+ctx.fillRect(0, 0, 40, 512); ctx.fillRect(256, 0, 40, 512);
+const tex = new THREE.CanvasTexture(canvas);
+tex.colorSpace = THREE.SRGBColorSpace;
+this.textures.steel = tex;
+return tex;
+},
+getOilTexture() {
+if (this.textures.oil) return this.textures.oil;
+const canvas = document.createElement('canvas');
+canvas.width = 64; canvas.height = 64;
+const ctx = canvas.getContext('2d');
+const grad = ctx.createRadialGradient(32,32,0, 32,32,32);
+grad.addColorStop(0, 'rgba(240, 250, 255, 0.6)');
+grad.addColorStop(0.4, 'rgba(220, 240, 255, 0.2)');
+grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+ctx.fillStyle = grad; ctx.fillRect(0,0,64,64);
+this.textures.oil = new THREE.CanvasTexture(canvas);
+return this.textures.oil;
+},
+getMaterial(type) {
+if(this.materials[type]) return this.materials[type];
+let mat;
+switch(type) {
+case 'roll': mat = new THREE.MeshStandardMaterial({ map: this.getSteelTexture(), metalness: 0.6, roughness: 0.35 }); break;
+case 'coil_inner': mat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.3, roughness: 0.8, side: THREE.BackSide }); break;
+case 'coil_side': mat = new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.5, roughness: 0.5, side: THREE.DoubleSide }); break;
+case 'strip': mat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.2, side: THREE.DoubleSide }); break;
+case 'housing': mat = new THREE.MeshStandardMaterial({ color: 0x5D7A68, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.5, side: THREE.DoubleSide }); break;
+case 'oil': mat = new THREE.PointsMaterial({ map: this.getOilTexture(), size: 1.8, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }); break;
+case 'marker': mat = new THREE.MeshBasicMaterial({ color: 0xe74c3c }); break;
+}
+if(mat) this.materials[type] = mat;
+return mat;
+}
+};
+
+const MathUtils = {
+getTangents(c1, r1, wind1, c2, r2, wind2) {
+const s1 = (wind1 === 'over') ? 1 : -1;
+const s2 = (wind2 === 'over') ? 1 : -1;
+const dx = c2.x - c1.x; const dy = c2.y - c1.y;
+const dist = Math.sqrt(dx*dx + dy*dy);
+const phi = Math.atan2(dy, dx);
+let angleOffset1, angleOffset2;
+if (s1 === s2) {
+const cosVal = (r1 - r2) / dist;
+if (Math.abs(cosVal) > 1.0) return null;
+const alpha = Math.acos(cosVal);
+if (s1 === 1) { angleOffset1 = phi + alpha; angleOffset2 = phi + alpha; }
+else { angleOffset1 = phi - alpha; angleOffset2 = phi - alpha; }
+} else {
+const cosVal = (r1 + r2) / dist;
+if (Math.abs(cosVal) > 1.0) return null;
+const alpha = Math.acos(cosVal);
+if (s1 === 1) { angleOffset1 = phi + alpha; angleOffset2 = phi + alpha - Math.PI; }
+else { angleOffset1 = phi - alpha; angleOffset2 = phi - alpha + Math.PI; }
+}
+return {
+p1: new THREE.Vector3(c1.x + r1 * Math.cos(angleOffset1), c1.y + r1 * Math.sin(angleOffset1), 0),
+p2: new THREE.Vector3(c2.x + r2 * Math.cos(angleOffset2), c2.y + r2 * Math.sin(angleOffset2), 0),
+angle1: angleOffset1, angle2: angleOffset2
+};
+},
+getArcPoints(center, radius, startAngle, endAngle, winding, steps = 10) {
+const points = [];
+let start = startAngle; let end = endAngle;
+while(start <= -Math.PI) start += Math.PI*2; while(start > Math.PI) start -= Math.PI*2;
+while(end <= -Math.PI) end += Math.PI*2; while(end > Math.PI) end -= Math.PI*2;
+let diff = end - start;
+if (winding === 'over') { if (diff > 0) diff -= Math.PI * 2; }
+else { if (diff < 0) diff += Math.PI * 2; }
+for (let i=0; i<=steps; i++) {
+const t = i/steps; const a = start + diff * t;
+points.push({ pos: new THREE.Vector3(center.x + radius * Math.cos(a), center.y + radius * Math.sin(a), 0), constraint: 1.0 });
+}
+return points;
+}
+};
+
+const Factory = {
+createCoil(name, initialRadiusUnit, x, y, isEntry) {
+const group = new THREE.Group(); group.position.set(x, y, 0);
+const initialRadiusMm = initialRadiusUnit / CONFIG.MM_TO_UNIT;
+group.userData = {
+name: name, type: 'coil', rCurMm: initialRadiusMm,
+coreRMm: CONFIG.REAL_CORE_ID / 2, isEntry: isEntry,
+winding: isEntry ? 'over' : 'under',
+driveType: 'driven'
+};
+const outerGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true);
+const outerMesh = new THREE.Mesh(outerGeo, MaterialStore.getMaterial('roll'));
+outerMesh.material.side = THREE.DoubleSide; outerMesh.rotation.x = Math.PI/2;
+outerMesh.castShadow = true; outerMesh.receiveShadow = true;
+group.add(outerMesh);
+const innerMesh = new THREE.Mesh(outerGeo, MaterialStore.getMaterial('coil_inner'));
+innerMesh.rotation.x = Math.PI/2; group.add(innerMesh);
+const ringGeo = new THREE.RingGeometry(SC.CORE_R, initialRadiusUnit, 64);
+const ringMat = MaterialStore.getMaterial('coil_side');
+const ringL = new THREE.Mesh(ringGeo, ringMat); ringL.position.z = -SC.WIDTH / 2; ringL.receiveShadow = true;
+const ringR = new THREE.Mesh(ringGeo, ringMat); ringR.position.z = SC.WIDTH / 2; ringR.receiveShadow = true;
+group.add(ringL); group.add(ringR);
+return group;
+},
+createRoll(name, diaUnit, x, y, isMillRoll = false, driveType = 'free') {
+const group = new THREE.Group(); group.position.set(x, y, 0);
+let baseMat = MaterialStore.getMaterial('roll');
+
+const rollFaceWidth = SC.WIDTH; 
+let barrelMesh;
+
+// --- THERMAL & MULTI-MATERIAL SETUP ---
+const barrelMat = baseMat.clone();
+const thermalModel = new AdvancedThermalModel(128); 
+barrelMat.emissiveMap = thermalModel.texture;
+barrelMat.emissive = new THREE.Color(0xffffff);
+barrelMat.emissiveIntensity = 0; 
+
+const endMat = baseMat.clone(); 
+const rollMaterials = [barrelMat, endMat, endMat];
+
+if (isMillRoll) {
+const barrelHalfW = rollFaceWidth / 2; const housingCenter = barrelHalfW + 4;
+const chockDepth = (diaUnit > 10) ? 8 : 6;
+const neckLength = (housingCenter + (chockDepth / 2)) - barrelHalfW;
+const neckCenterZ = barrelHalfW + (neckLength / 2); const neckDia = diaUnit * 0.6;
+
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 64), rollMaterials);
+barrel.rotation.x = Math.PI/2; barrel.scale.set(diaUnit, rollFaceWidth, diaUnit);
+barrel.castShadow = true; barrel.receiveShadow = true; group.add(barrel);
+barrelMesh = barrel; 
+
+const neckGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
+[-1, 1].forEach(dir => {
+const neck = new THREE.Mesh(neckGeo, baseMat);
+neck.rotation.x = Math.PI/2; neck.scale.set(neckDia, neckLength, neckDia);
+neck.position.z = dir * neckCenterZ; neck.castShadow = true; group.add(neck);
+});
+} else {
+const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 64), rollMaterials);
+mesh.rotation.x = Math.PI/2; mesh.scale.set(diaUnit, rollFaceWidth, diaUnit);
+mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+barrelMesh = mesh;
+}
+
+group.userData = {
+name: name, diaMm: diaUnit / CONFIG.MM_TO_UNIT,
+type: isMillRoll ? 'mill' : 'guide',
+passType: 'over',
+driveType: driveType,
+barrelMesh: barrelMesh,
+thermalData: thermalModel
+};
+return group;
+},
+createHousingUnit(scene) {
+const housingGroup = new THREE.Group();
+housingGroup.userData = { type: 'housing_unit', name: 'ミルハウジング', isUnit: true };
+const w = SC.WIDTH * 1.2; const housingGap = w/2 + 6;
+const createPart = (name, w, h, d, x, y, z) => {
+const geo = new THREE.BoxGeometry(1, 1, 1);
+const mat = MaterialStore.getMaterial('housing').clone();
+const mesh = new THREE.Mesh(geo, mat);
+mesh.scale.set(w, h, d);
+mesh.position.set(x, y, z);
+mesh.castShadow = true; mesh.receiveShadow = true;
+mesh.userData = { type: 'housing_part', parentName: 'Housing' };
+return mesh;
+};
+[[-12, -housingGap], [-12, housingGap], [12, -housingGap], [12, housingGap]].forEach(p => {
+housingGroup.add(createPart('ハウジング柱', 10, 90, 12, p[0], 0, p[1]));
+});
+[45, -45].forEach(y => {
+[-housingGap, housingGap].forEach(z => {
+housingGroup.add(createPart('ハウジング梁', 36, 20, 12, 0, y, z));
+});
+});
+scene.add(housingGroup);
+return { housingGap, group: housingGroup };
+},
+createFloor(scene) {
+const f = this.createAuxObject('フロア', 1000, 1, 1000, 0, -45.5, '#e0e0e0', 0.5);
+f.material.roughness = 0.8; f.material.metalness = 0.05;
+scene.add(f);
+return f;
+},
+createChocks(scene, housingGap, housingMat) {
+const chocks = {}; const allChockMeshes = [];
+const createPair = (w, h, d, hasHydraulic, name) => {
+const geo = new THREE.BoxGeometry(w, h, d);
+const left = new THREE.Mesh(geo, housingMat.clone()); const right = new THREE.Mesh(geo, housingMat.clone());
+left.position.z = -housingGap; right.position.z = housingGap;
+const setupMesh = (m) => { m.userData = { type: 'aux', name: name + ' (Chock)' }; allChockMeshes.push(m); scene.add(m); };
+setupMesh(left); setupMesh(right);
+if (hasHydraulic) {
+const cylGeo = new THREE.CylinderGeometry(5, 5, 12, 32);
+const cylMat = new THREE.MeshStandardMaterial({ color: 0xdde4e6, metalness: 0.3, roughness: 0.2, transparent: true, opacity: 0.25 });
+const rodGeo = new THREE.CylinderGeometry(2.5, 2.5, 6, 16);
+const rodMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.1 });
+[left, right].forEach(mesh => {
+const cyl = new THREE.Mesh(cylGeo, cylMat); cyl.position.y = 16; cyl.castShadow = true;
+const rod = new THREE.Mesh(rodGeo, rodMat); rod.position.y = 9; cyl.add(rod); mesh.add(cyl);
+});
+}
+return { left, right };
+};
+chocks.wrTop = createPair(10, 10, 10, false, 'WRチョック(上)'); chocks.wrBot = createPair(10, 10, 10, false, 'WRチョック(下)');
+chocks.brTop = createPair(20, 20, 12, true, 'BURチョック(上)'); chocks.brBot = createPair(20, 20, 12, false, 'BURチョック(下)');
+return { struct: chocks, meshes: allChockMeshes };
+},
+createAuxObject(name, w, h, d, x, y, color = '#3498db', opacity = 0.5) {
+const geo = new THREE.BoxGeometry(1, 1, 1);
+const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), transparent: true, opacity: opacity, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.1 });
+const mesh = new THREE.Mesh(geo, mat);
+mesh.position.set(x, y, 0); mesh.scale.set(w, h, d);
+mesh.castShadow = true; mesh.receiveShadow = true;
+mesh.userData = { type: 'aux', name: name };
+return mesh;
+}
+};
+
+class OilSystem {
+constructor(scene, state) {
+this.state = state;
+this.particleCount = 5000;
+this.particles = new THREE.BufferGeometry();
+const pos = []; const vel = [];
+for(let i=0; i<this.particleCount; i++) { pos.push(0, -500, 0); vel.push(0,0,0); }
+this.particles.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+this.userDataVelocity = new Float32Array(vel);
+this.mesh = new THREE.Points(this.particles, MaterialStore.getMaterial('oil'));
+this.mesh.frustumCulled = false;
+scene.add(this.mesh);
+this.cursor = 0;
+}
+respawn(index) {
+const posArr = this.particles.attributes.position.array;
+const velArr = this.userDataVelocity;
+const ix = index * 3;
+const vMpm = Math.max(0, this.state.physics.vInMpm);
+const vOutMpm = Math.max(0, this.state.physics.vOutMpm);
+const speedRatio = Math.min(1.0, vOutMpm / 1000.0);
+
+// Strip info
+const stripWidthUnit = this.state.stripWidthMm * CONFIG.MM_TO_UNIT;
+const halfWidth = stripWidthUnit / 2;
+const thHalf = this.state.gapMm ? (this.state.gapMm * CONFIG.MM_TO_UNIT / 2) : 0.01;
+
+// クーラント速度倍率
+const velMultiplier = this.state.coolantVelocity;
+
+// Entry or Exit logic
+const isEntry = Math.random() > 0.7; 
+
+if (isEntry) {
+// --- Entry Side Splash ---
+if (Math.random() > 0.4) {
+// Main entry flow
+posArr[ix] = -8 - Math.random() * 5; 
+posArr[ix+1] = (Math.random() > 0.5 ? 1 : -1) * (thHalf + 0.1); 
+posArr[ix+2] = (Math.random() - 0.5) * stripWidthUnit;
+
+const flowV = (0.2 + (speedRatio * 3.0)) * velMultiplier; 
+velArr[ix] = flowV; velArr[ix+1] = 0; velArr[ix+2] = 0;
+} else {
+// Top header spray
+const isTop = Math.random() > 0.5 ? 1 : -1;
+posArr[ix] = -12 + (Math.random() - 0.5) * 3; 
+posArr[ix+1] = isTop * (5.0 + Math.random() * 2.0); 
+posArr[ix+2] = (Math.random() - 0.5) * stripWidthUnit;
+
+const sprayV = (1.0 + speedRatio) * velMultiplier; 
+velArr[ix] = (1.5 + Math.random()) * 0.3 * sprayV; 
+velArr[ix+1] = -isTop * (1.0 + Math.random()) * 0.2 * sprayV; 
+velArr[ix+2] = (Math.random() - 0.5) * 0.2;
+}
+} else {
+// --- EXIT SIDE EDGE LEAKAGE with Angle Control ---
+const side = Math.random() > 0.5 ? 1 : -1;
+
+// X: Start at bite point to slightly downstream
+posArr[ix] = 0 + Math.random() * 2.0; 
+posArr[ix+1] = (Math.random() - 0.5) * 0.5; 
+posArr[ix+2] = side * (halfWidth + 0.1 + (Math.random() * 1.5));
+
+// 出側噴出角度の適用（-90度～+90度）
+// 0度 = 平行（Z方向成分なし）
+// +角度 = 外側に開く
+// -角度 = 内側に閉じる
+const angleRad = (this.state.coolantExitAngle * Math.PI) / 180.0;
+const baseExitVel = (1.0 + (speedRatio * 5.0) + Math.random()) * velMultiplier;
+
+// 速度ベクトルの計算
+// X成分: 進行方向（常に正）
+// Z成分: 角度に応じた横方向成分
+const velX = baseExitVel * Math.cos(Math.abs(angleRad));
+const velZ = baseExitVel * Math.sin(angleRad) * side;
+
+velArr[ix] = velX; 
+velArr[ix+1] = (Math.random() - 0.5) * 0.5 * velMultiplier;
+velArr[ix+2] = velZ;
+}
+}
+update() {
+if (!this.state.coolantOn) { this.mesh.visible = false; return; }
+this.mesh.visible = true;
+
+// 流量に基づいた放出レート（最大80、最小8）
+const maxEmissionRate = 80;
+const emissionRate = Math.floor(maxEmissionRate * this.state.coolantFlowRate);
+
+const posArr = this.particles.attributes.position.array;
+const velArr = this.userDataVelocity;
+const housingZ = 30.0; 
+for(let k=0; k<emissionRate; k++) {
+this.cursor++; if(this.cursor >= this.particleCount) this.cursor = 0;
+this.respawn(this.cursor);
+}
+for(let i=0; i<this.particleCount; i++) {
+let ix = i * 3;
+posArr[ix] += velArr[ix]; posArr[ix+1] += velArr[ix+1]; posArr[ix+2] += velArr[ix+2];
+velArr[ix+1] -= 0.03; velArr[ix] *= 0.99; velArr[ix+2] *= 0.99;
+let killed = false;
+if (posArr[ix+1] < -30) killed = true;
+if (Math.abs(posArr[ix]) > 60) killed = true;
+if (Math.abs(posArr[ix+2]) > housingZ && Math.abs(posArr[ix]) < 15) killed = true;
+if (killed) posArr[ix+1] = -500;
+}
+this.particles.attributes.position.needsUpdate = true;
+}
+}
+
+class World {
+constructor() {
+this.scene = new THREE.Scene();
+this.scene.background = new THREE.Color(0xf0f4f8);
+this.scene.fog = new THREE.Fog(0xf0f4f8, 150, 600);
+this.camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.1, 2000);
+this.camera.position.set(0, 50, -160); this.camera.lookAt(0,0,0);
+this.renderer = new THREE.WebGLRenderer({antialias:true});
+this.renderer.setSize(window.innerWidth, window.innerHeight);
+this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.1;
+document.getElementById('canvas-container').appendChild(this.renderer.domElement);
+this.orbit = new OrbitControls(this.camera, this.renderer.domElement);
+this.orbit.enableDamping = true; this.orbit.maxPolarAngle = Math.PI / 2 - 0.02;
+this.setupLights();
+window.addEventListener('resize', () => this.onResize());
+}
+setupLights() {
+this.scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+this.scene.add(new THREE.HemisphereLight(0xffffff, 0xddeeff, 0.5));
+const mainLi = new THREE.DirectionalLight(0xffffff, 1.3);
+mainLi.position.set(60, 100, -60); mainLi.castShadow = true; mainLi.shadow.mapSize.set(2048, 2048);
+this.scene.add(mainLi);
+this.scene.add(new THREE.DirectionalLight(0xffffff, 0.6).translateY(40).translateX(-50).translateZ(-20));
+}
+render() { this.orbit.update(); this.renderer.render(this.scene, this.camera); }
+onResize() {
+this.camera.aspect = window.innerWidth / window.innerHeight;
+this.camera.updateProjectionMatrix(); this.renderer.setSize(window.innerWidth, window.innerHeight);
+}
+}
+
+class StripManager {
+constructor(scene, state) {
+this.state = state;
+const mat = MaterialStore.getMaterial('strip');
+this.stripIn = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+this.stripIn.castShadow = true; this.stripIn.receiveShadow = true; this.stripIn.frustumCulled = false;
+this.stripIn.userData = { type: 'strip', zone: 'entry' };
+
+this.stripOut = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+this.stripOut.castShadow = true; this.stripOut.receiveShadow = true; this.stripOut.frustumCulled = false;
+this.stripOut.userData = { type: 'strip', zone: 'exit' };
+
+scene.add(this.stripIn); scene.add(this.stripOut);
+this.pathData = { in: [], out: [] };
+}
+
+updateGeometry(mesh, pts, thicknessMm, isExitStrip = false) {
+if(pts.length < 2) {
+mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+return;
+}
+const thUnit = thicknessMm * CONFIG.MM_TO_UNIT;
+const visualTh = Math.max(thUnit, CONFIG.MIN_VISUAL_THICKNESS);
+
+// Dynamic Width based on User Selection
+const stripWidthUnit = this.state.stripWidthMm * CONFIG.MM_TO_UNIT;
+
+const widthSegments = isExitStrip ? 40 : 20;
+const positions = [], indices = [], normals = [];
+const normal = new THREE.Vector3(); const tan = new THREE.Vector3();
+const fState = this.state.flatness;
+
+// --- Flatness (Wave) ---
+const getWaveOffset = (idx, v, constraint) => {
+if (!isExitStrip || (!fState.center && !fState.edge && !fState.quarter)) return 0;
+const f = Math.max(0, 1.0 - constraint); if (f < 0.01) return 0;
+const u = idx * 0.1;
+const shapeAmp = fState.intensity * 2.0;
+const longitudinal = Math.sin(u * fState.frequency - fState.phaseOffset);
+let transverse = 0;
+if (fState.center) transverse += Math.exp(-fState.widthFocus * 1.5 * Math.pow(v, 2));
+if (fState.quarter) transverse += Math.exp(-fState.widthFocus * 1.5 * Math.pow(v + 0.5, 2)) + Math.exp(-fState.widthFocus * 1.5 * Math.pow(v - 0.5, 2));
+if (fState.edge) transverse += Math.exp(-fState.widthFocus * 1.5 * Math.pow(v + 1.0, 2)) + Math.exp(-fState.widthFocus * 1.5 * Math.pow(v - 1.0, 2));
+return longitudinal * transverse * shapeAmp * 0.4 * f;
+};
+
+// --- REALISTIC COBBLE/BUCKLING LOGIC ---
+const getBucklingOffset = (pt, xPos) => {
+if (!this.state.isStripBroken || isExitStrip) return 0;
+const excess = this.state.accumulatedFeedAfterBreakUnit;
+if(excess <= 0) return 0;
+const regionEnd = 0;
+const regionStart = -5 - (excess * 2.5);
+
+if (xPos > regionStart && xPos < regionEnd) {
+const t = (xPos - regionStart) / (regionEnd - regionStart);
+const amp = Math.sqrt(excess) * 1.5 + (excess * 0.2);
+return Math.sin(Math.pow(t, 0.8) * Math.PI) * amp;
+}
+return 0;
+};
+
+for(let i=0; i<pts.length; i++) {
+const p = pts[i].pos; const constraint = pts[i].constraint || 1.0;
+const buckleY = getBucklingOffset(pts[i], p.x);
+const displacedP = p.clone();
+displacedP.y += buckleY;
+
+if (i < pts.length - 1) tan.subVectors(pts[i+1].pos, p).normalize();
+else if (i > 0) tan.subVectors(p, pts[i-1].pos).normalize();
+if (i > 0 && i < pts.length-1) {
+const t1 = new THREE.Vector3().subVectors(pts[i].pos, pts[i-1].pos);
+const t2 = new THREE.Vector3().subVectors(pts[i+1].pos, pts[i].pos);
+tan.addVectors(t1, t2).normalize();
+}
+
+normal.set(-tan.y, tan.x, 0).normalize();
+if(normal.lengthSq() < 0.1) normal.set(0, 1, 0);
+
+for (let j=0; j<=widthSegments; j++) {
+const v = (j / widthSegments) * 2 - 1;
+const zPos = v * (stripWidthUnit / 2); // Update width here
+
+let wave = getWaveOffset(i, v, constraint);
+const halfTh = visualTh / 2;
+
+const baseX = p.x + normal.x * (halfTh + wave);
+const baseY = p.y + normal.y * (halfTh + wave) + buckleY;
+
+const innerX = p.x - normal.x * (halfTh - wave);
+const innerY = p.y - normal.y * (halfTh - wave) + buckleY;
+
+positions.push(baseX, baseY, zPos);
+normals.push(normal.x, normal.y, 0);
+positions.push(innerX, innerY, zPos);
+normals.push(-normal.x, -normal.y, 0);
+}
+}
+const segments = pts.length - 1; const vertsPerSlice = (widthSegments + 1) * 2;
+for(let i=0; i<segments; i++) {
+const s1 = i * vertsPerSlice; const s2 = (i+1) * vertsPerSlice;
+for (let j=0; j<widthSegments; j++) {
+const cur = s1 + j * 2; const next = s2 + j * 2;
+indices.push(cur, cur+2, next); indices.push(cur+2, next+2, next);
+indices.push(cur+1, next+1, cur+3); indices.push(cur+3, next+1, next+3);
+}
+indices.push(s1, s2, s1+1); indices.push(s2, s2+1, s1+1);
+const end1 = s1 + widthSegments * 2; const end2 = s2 + widthSegments * 2;
+indices.push(end1, end1+1, end2); indices.push(end2+1, end2, end1+1);
+}
+const geo = mesh.geometry;
+geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+geo.setIndex(indices); geo.computeVertexNormals();
+}
+
+generatePathPoints(objects, startCoil, endCoil, thickness) {
+const points = []; const radiusOffset = thickness / 2;
+const circles = [];
+circles.push({ c: startCoil.position.clone(), r: (startCoil.userData.rCurMm * CONFIG.MM_TO_UNIT) + radiusOffset, w: startCoil.userData.winding, obj: startCoil });
+objects.forEach(obj => {
+const rBase = obj.children[0].scale.x / 2; const winding = obj.userData.passType === 'over' ? 'over' : 'under';
+circles.push({ c: obj.position.clone(), r: rBase + radiusOffset, w: winding, obj: obj });
+});
+
+// Bite Point
+const biteR = thickness / 2;
+circles.push({ c: new THREE.Vector3(0,0,0), r: biteR, w: 'over', isBite: true });
+
+const tangents = [];
+for (let i = 0; i < circles.length - 1; i++) {
+const c1 = circles[i]; const c2 = circles[i+1];
+const tan = MathUtils.getTangents(c1.c, c1.r, c1.w, c2.c, c2.r, c2.w);
+if (tan) tangents.push(tan);
+else tangents.push({ p1: c1.c.clone().add(new THREE.Vector3(0, c1.r, 0)), p2: c2.c.clone().add(new THREE.Vector3(0, c2.r, 0)), angle1: Math.PI/2, angle2: Math.PI/2 });
+}
+if (tangents.length > 0) {
+const t0 = tangents[0]; const c0 = circles[0]; const dir = c0.w === 'over' ? -1 : 1;
+const startAng = t0.angle1 - dir * Math.PI * 0.75;
+const arc0 = MathUtils.getArcPoints(c0.c, c0.r, startAng, t0.angle1, c0.w, 15);
+points.push(...arc0);
+}
+for (let i = 0; i < tangents.length; i++) {
+const t = tangents[i]; const dist = t.p1.distanceTo(t.p2); const steps = Math.ceil(dist / 2.0);
+for(let k=1; k<=steps; k++) {
+const lerp = k/steps; const pos = new THREE.Vector3().lerpVectors(t.p1, t.p2, lerp);
+let cVal = 0; const edgeDist = Math.min(lerp, 1-lerp) * dist;
+if (edgeDist < 5.0) cVal = 1.0 - (edgeDist / 5.0); points.push({ pos: pos, constraint: cVal });
+}
+if (i < tangents.length - 1) {
+const nextT = tangents[i+1]; const circle = circles[i+1];
+const arcPts = MathUtils.getArcPoints(circle.c, circle.r, t.angle2, nextT.angle1, circle.w, 10);
+points.push(...arcPts);
+}
+}
+return points;
+}
+
+enrichPathData(pts) {
+let totalLen = 0; const res = []; if(pts.length === 0) return res;
+res.push({ ...pts[0], dist: 0 });
+for(let i=1; i<pts.length; i++) { const d = pts[i].pos.distanceTo(pts[i-1].pos); totalLen += d; res.push({ ...pts[i], dist: totalLen }); }
+return res;
+}
+
+updatePaths() {
+const { guides, coilIn, coilOut } = this.state.objects;
+const sortedGuides = [...guides].sort((a,b) => a.position.x - b.position.x);
+const guidesIn = sortedGuides.filter(g => g.position.x < 0);
+const guidesOut = sortedGuides.filter(g => g.position.x > 0);
+const thInMm = this.state.thInMm; const thOutMm = this.state.gapMm;
+const thInUnit = Math.max(thInMm * CONFIG.MM_TO_UNIT, CONFIG.MIN_VISUAL_THICKNESS);
+const thOutUnit = Math.max(thOutMm * CONFIG.MM_TO_UNIT, CONFIG.MIN_VISUAL_THICKNESS);
+
+// --- ENTRY STRIP ---
+let ptsIn = this.generatePathPoints(guidesIn, coilIn, null, thInUnit);
+this.updateGeometry(this.stripIn, ptsIn, thInMm, false);
+this.pathData.in = this.enrichPathData(ptsIn);
+
+// --- EXIT STRIP ---
+const exitCircles = [];
+exitCircles.push({ c: new THREE.Vector3(-0.1,0,0), r: thOutUnit/2, w: 'under', obj: null });
+guidesOut.forEach(g => {
+const r = (g.children[0].scale.x / 2) + thOutUnit/2; const w = g.userData.passType === 'over' ? 'over' : 'under';
+exitCircles.push({ c: g.position.clone(), r: r, w: w, obj: g });
+});
+exitCircles.push({ c: coilOut.position.clone(), r: (coilOut.userData.rCurMm * CONFIG.MM_TO_UNIT) + thOutUnit/2, w: coilOut.userData.winding, obj: coilOut });
+
+let ptsOut = []; const tangents = [];
+for(let i=0; i<exitCircles.length-1; i++) {
+const t = MathUtils.getTangents(exitCircles[i].c, exitCircles[i].r, exitCircles[i].w, exitCircles[i+1].c, exitCircles[i+1].r, exitCircles[i+1].w);
+if(t) tangents.push(t); else tangents.push({ p1: exitCircles[i].c, p2: exitCircles[i+1].c, angle1:0, angle2:0 });
+}
+if (tangents.length > 0) ptsOut.push({ pos: new THREE.Vector3(0,0,0), constraint: 1.0 });
+
+for(let i=0; i<tangents.length; i++) {
+const t = tangents[i]; const dist = t.p1.distanceTo(t.p2); const steps = Math.ceil(dist / 2.0);
+for(let k=0; k<=steps; k++) {
+const lerp = k/steps; const pos = new THREE.Vector3().lerpVectors(t.p1, t.p2, lerp);
+let cVal = 0; const edgeDist = Math.min(lerp, 1-lerp) * dist;
+if (edgeDist < 5.0) cVal = 1.0 - (edgeDist / 5.0); if (i === 0 && k === 0) cVal = 1.0;
+ptsOut.push({ pos: pos, constraint: cVal });
+}
+if (i < tangents.length - 1) {
+const nextT = tangents[i+1]; const circ = exitCircles[i+1];
+const arcPts = MathUtils.getArcPoints(circ.c, circ.r, t.angle2, nextT.angle1, circ.w, 15);
+ptsOut.push(...arcPts);
+}
+}
+if (tangents.length > 0) {
+const lastT = tangents[tangents.length-1]; const lastC = exitCircles[exitCircles.length-1];
+const dir = lastC.w === 'over' ? -1 : 1; const endAng = lastT.angle2 + dir * Math.PI * 0.5;
+const endArc = MathUtils.getArcPoints(lastC.c, lastC.r, lastT.angle2, endAng, lastC.w, 10);
+ptsOut.push(...endArc);
+}
+
+// Exit Break Logic (Flying Tail)
+if (this.state.isStripBroken) {
+const tailDist = this.state.exitTailDistUnit;
+const pathWithDist = this.enrichPathData(ptsOut);
+let sliceIndex = -1;
+for(let i=0; i<pathWithDist.length; i++) {
+if (pathWithDist[i].dist > tailDist) { sliceIndex = i; break; }
+}
+if (sliceIndex === -1) ptsOut = [];
+else {
+ptsOut = ptsOut.slice(sliceIndex);
+if (ptsOut.length > 0) ptsOut[0].constraint = 0.0;
+}
+}
+
+this.updateGeometry(this.stripOut, ptsOut, thOutMm, true);
+this.pathData.out = this.enrichPathData(ptsOut);
+}
+
+getPointAtLength(zone, length) {
+const data = zone === 'entry' ? this.pathData.in : this.pathData.out;
+if(!data || data.length < 2) return null;
+if(length < 0) return data[0].pos;
+if(length >= data[data.length-1].dist) return data[data.length-1].pos;
+for(let i=0; i<data.length-1; i++) {
+if(length >= data[i].dist && length <= data[i+1].dist) {
+const ratio = (length - data[i].dist) / (data[i+1].dist - data[i].dist);
+return new THREE.Vector3().lerpVectors(data[i].pos, data[i+1].pos, ratio);
+}
+}
+return data[data.length-1].pos;
+}
+
+getClosestDistanceOnPath(zone, point) {
+const data = zone === 'entry' ? this.pathData.in : this.pathData.out;
+if(!data || data.length === 0) return 0;
+let minDist = Infinity; let closestLen = 0;
+for(let i=0; i<data.length; i++) {
+const d = data[i].pos.distanceTo(point);
+if(d < minDist) { minDist = d; closestLen = data[i].dist; }
+}
+return closestLen;
+}
+
+getTotalLength(zone) {
+const data = zone === 'entry' ? this.pathData.in : this.pathData.out;
+if (!data || data.length === 0) return 0;
+return data[data.length - 1].dist;
+}
+}
+
+class MarkingSystem {
+constructor(scene, state, stripManager) {
+this.scene = scene; this.state = state; this.stripManager = stripManager;
+this.uiList = document.getElementById('mark-list-body');
+this.uiEmpty = document.getElementById('mark-empty-msg');
+document.getElementById('btn-clear-marks').onclick = () => this.clearAll();
+}
+addMark(hitPoint, zone) {
+const distOnPath = this.stripManager.getClosestDistanceOnPath(zone, hitPoint);
+const markId = Date.now();
+const geometry = new THREE.SphereGeometry(1.2, 16, 16);
+const material = MaterialStore.getMaterial('marker');
+const mesh = new THREE.Mesh(geometry, material);
+mesh.position.copy(hitPoint);
+this.scene.add(mesh);
+this.state.marks.push({
+id: markId, zone: zone, currentDist: distOnPath, status: 'tracking', mesh: mesh, timestamp: performance.now(), fixedLength: 0, fixedOD: 0
+});
+this.updateUI();
+}
+update(delta) {
+if (this.state.marks.length === 0) return;
+const unitsPerMeter = 1000 * CONFIG.MM_TO_UNIT;
+const vInUnits = (this.state.physics.vInMpm / 60.0) * unitsPerMeter;
+const vOutUnits = (this.state.physics.vOutMpm / 60.0) * unitsPerMeter;
+const entryPathLen = this.stripManager.getTotalLength('entry');
+const exitPathLen = this.stripManager.getTotalLength('exit');
+const moveIn = vInUnits * delta;
+const moveOut = vOutUnits * delta;
+const thIn = this.state.thInMm; const thOut = this.state.gapMm;
+const elongation = (thIn > 0 && thOut > 0) ? (thIn / thOut) : 1.0;
+const broken = this.state.isStripBroken;
+
+for(let i = 0; i < this.state.marks.length; i++) {
+const m = this.state.marks[i];
+if (m.status !== 'tracking') continue;
+
+if (m.zone === 'entry') {
+m.currentDist += moveIn;
+if (!broken && m.currentDist >= entryPathLen) {
+const excessEntry = m.currentDist - entryPathLen;
+const excessExit = excessEntry * elongation;
+m.zone = 'exit';
+m.currentDist = excessExit;
+const newPos = this.stripManager.getPointAtLength('exit', m.currentDist);
+if(newPos) m.mesh.position.copy(newPos);
+} else {
+const newPos = this.stripManager.getPointAtLength('entry', m.currentDist);
+if(newPos) {
+m.mesh.position.copy(newPos);
+const excess = this.state.accumulatedFeedAfterBreakUnit;
+const regionStart = -5 - (excess * 2.5);
+const regionEnd = 0;
+if (newPos.x > regionStart && newPos.x < regionEnd && excess > 0) {
+const t = (newPos.x - regionStart) / (regionEnd - regionStart);
+const amp = Math.sqrt(excess) * 1.5 + (excess * 0.2);
+const yOff = Math.sin(Math.pow(t, 0.8) * Math.PI) * amp;
+m.mesh.position.y += yOff;
+}
+}
+}
+} else if (m.zone === 'exit') {
+m.currentDist += moveOut;
+if (m.currentDist >= exitPathLen) {
+m.status = 'wound';
+m.mesh.visible = false;
+m.fixedLength = this.state.distWoundM;
+m.fixedOD = this.state.objects.coilOut.userData.rCurMm * 2;
+} else {
+const newPos = this.stripManager.getPointAtLength('exit', m.currentDist);
+if(newPos) { m.mesh.position.copy(newPos); m.mesh.visible = true; } else { m.mesh.visible = false; }
+}
+}
+}
+this.updateUI();
+}
+clearAll() {
+this.state.marks.forEach(m => { if(m.mesh) { this.scene.remove(m.mesh); m.mesh.geometry.dispose(); } });
+this.state.marks = [];
+this.updateUI();
+}
+updateUI() {
+if (this.state.marks.length === 0) { this.uiEmpty.style.display = 'block'; this.uiList.innerHTML = ''; return; }
+this.uiEmpty.style.display = 'none';
+let html = '';
+const currentRecOD = this.state.objects.coilOut.userData.rCurMm * 2;
+const currentTotalWound = this.state.distWoundM;
+const entryPathLen = this.stripManager.getTotalLength('entry');
+const exitPathLen = this.stripManager.getTotalLength('exit');
+const thIn = this.state.thInMm; const thOut = this.state.gapMm;
+const elongation = (thIn > 0 && thOut > 0) ? (thIn / thOut) : 1.0;
+[...this.state.marks].sort((a,b) => b.timestamp - a.timestamp).forEach(m => {
+const isWound = m.status === 'wound';
+const statusClass = isWound ? 'status-wound' : 'status-active';
+const statusText = isWound ? 'Fixed' : 'Track';
+let displayLength = 0; let displayOD = 0;
+if (isWound) { displayLength = m.fixedLength; displayOD = m.fixedOD; }
+else {
+displayOD = currentRecOD;
+let distToRecUnit = 0;
+if (m.zone === 'exit') distToRecUnit = exitPathLen - m.currentDist;
+else { const distToBiteUnit = entryPathLen - m.currentDist; distToRecUnit = (distToBiteUnit * elongation) + exitPathLen; }
+const distToRecM = distToRecUnit / CONFIG.MM_TO_UNIT / 1000.0;
+displayLength = currentTotalWound + distToRecM;
+}
+const odClass = isWound ? "rec-fixed" : "";
+html += `<tr><td><span class="status-badge ${statusClass}">${statusText}</span></td><td class="${odClass}">${displayLength.toFixed(2)}</td><td class="${odClass}">${displayOD.toFixed(0)}</td></tr>`;
+});
+this.uiList.innerHTML = html;
+}
+}
+
+class MillPhysics {
+// === 改良版：理論に基づいた圧延荷重計算 ===
+static calculateRollingForce(state, widthMm, hIn, hOut, rollRadiusMm) {
+const draft = hIn - hOut;
+if(draft <= 0) return 0;
+
+// --- 1. 接触弧長（Ld）の計算 ---
+const Ld = Math.sqrt(rollRadiusMm * draft);
+if (Ld === 0) return 0;
+
+// --- 2. 材料定数の取得 ---
+const matProps = AluminumDatabase.getMaterialProperties(state.materialAlloy, state.materialTemper);
+const k0 = matProps.k0; // 基準変形抵抗 (MPa)
+const n = matProps.n;   // 加工硬化指数
+
+// --- 3. 真ひずみの計算 ---
+const trueStrain = Math.log(hIn / hOut);
+
+// --- 4. ひずみ速度効果の考慮 ---
+// ひずみ速度 = (V * ε) / Ld, V: 出側速度 (m/s), ε: ひずみ
+const vOutMps = state.physics.vOutMpm / 60.0;
+const strainRate = (vOutMps * trueStrain) / (Ld / 1000.0); // [1/s]
+const strainRateFactor = 1.0 + Math.log10(Math.max(1.0, strainRate)) * 0.05;
+
+// --- 5. 平均変形抵抗（σm）の計算 ---
+// σm = k0 * (ε^n) / (n+1) * ひずみ速度係数
+const sigma_m = (k0 * Math.pow(trueStrain, n) / (n + 1)) * strainRateFactor;
+
+// --- 6. 摩擦係数の決定 ---
+// クーラント有無による調整
+let mu = state.coolantOn ? 0.05 : 0.18; // ドライ: 0.18, クーラント有: 0.05
+// 荷重・速度による補正
+if (state.coolantOn) {
+mu = Math.max(0.02, mu * (1.0 - vOutMps / 50.0)); // 高速時に低下
+}
+
+// --- 7. 平均板厚 ---
+const h_mean = (hIn + hOut) / 2.0;
+
+// --- 8. von Kármán の応力係数（Q）の計算 ---
+// Q = 1 + (μ * Ld) / (2 * h_mean) - より正確な形
+const Q = 1.0 + (mu * Ld) / (2.0 * h_mean);
+
+// --- 9. 圧延荷重の計算 ---
+// P = σm * w * Ld * Q
+// σm: 平均変形抵抗 [MPa = N/mm²]
+// w: 板幅 [mm]
+// Ld: 接触弧長 [mm]
+const forceN = sigma_m * widthMm * Ld * Q;
+
+// --- 10. 単位変換 (N → ton) ---
+const forceTon = forceN / 9806.65;
+
+return forceTon;
+}
+
+static update(state, curveEditor, delta) {
+const now = performance.now() / 1000;
+
+if (state.isStripBroken && !state.isEmergencyStopping) {
+if (now - state.breakSignalTime > state.breakLagSeconds) {
+state.isEmergencyStopping = true;
+state.targetSpeed = 0;
+state.rampTargetSpeed = 0;
+state.isRamping = true;
+state.rampStartTime = now;
+state.rampStartSpeed = state.speedMpm;
+state.rampTotalTime = 2.0; 
+const btnStart = document.getElementById('btn-start');
+btnStart.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 非常停止中 (E-STOP)';
+}
+}
+
+if (state.isRamping) {
+const elapsed = now - state.rampStartTime;
+const progress = Math.min(1.0, elapsed / state.rampTotalTime);
+const curveVal = curveEditor.getValueAt(progress);
+
+if (state.rampTargetSpeed === 0 || (state.rampTargetSpeed < state.rampStartSpeed && curveVal > 0.5 && progress < 0.1)) {
+state.speedMpm = state.rampTargetSpeed + (state.rampStartSpeed - state.rampTargetSpeed) * curveVal;
+} else {
+state.speedMpm = state.rampStartSpeed + (state.rampTargetSpeed - state.rampStartSpeed) * curveVal;
+}
+
+if (progress >= 1.0) {
+state.speedMpm = state.rampTargetSpeed;
+state.isRamping = false;
+if(state.isEmergencyStopping) {
+document.getElementById('btn-start').innerHTML = '<i class="fa-solid fa-play"></i> 運転開始 (START)';
+document.getElementById('btn-start').className = 'btn btn-primary';
+}
+}
+} else if (state.isRunning) {
+if (Math.abs(state.speedMpm - state.targetSpeed) > 1) {
+const diff = state.targetSpeed - state.speedMpm;
+state.speedMpm += Math.sign(diff) * 5;
+}
+}
+
+const thIn = state.thInMm; const thOut = state.gapMm;
+const elongation = (thOut > 0) ? thIn / thOut : 1;
+let vOutMpm = state.speedMpm;
+let vInMpm = (elongation > 0) ? vOutMpm / elongation : 0;
+
+if (vOutMpm > 10 && thIn > thOut) {
+state.physics.rollingForceTon = this.calculateRollingForce(state, state.stripWidthMm, thIn, thOut, CONFIG.WR_DIA_MM/2);
+} else {
+state.physics.rollingForceTon = 0;
+}
+
+if (state.isStripBroken) {
+const unitsPerMeter = 1000 * CONFIG.MM_TO_UNIT;
+state.accumulatedFeedAfterBreakUnit += (vInMpm / 60.0) * unitsPerMeter * delta;
+state.exitTailDistUnit += (vOutMpm / 60.0) * unitsPerMeter * delta;
+}
+
+state.physics.vInMpm = vInMpm; state.physics.vOutMpm = vOutMpm;
+state.physics.reduction = (thIn > 0 ? (thIn - thOut) / thIn : 0) * 100;
+
+if (vOutMpm > 0 && !state.isStripBroken) {
+state.distWoundM += (vOutMpm / 60.0) * delta;
+}
+
+if (vOutMpm > 0) state.flatness.phaseOffset += (vOutMpm / 300.0);
+
+if(vInMpm > 0) {
+const lengthMm = (vInMpm * 1000 / 60.0) * delta;
+const volMm3 = state.stripWidthMm * thIn * lengthMm;
+const coilIn = state.objects.coilIn; const coilOut = state.objects.coilOut;
+let areaInMm2 = Math.PI * (coilIn.userData.rCurMm ** 2); areaInMm2 -= volMm3 / state.stripWidthMm;
+let newRInMm = Math.sqrt(areaInMm2 / Math.PI);
+
+if(newRInMm < CONFIG.REAL_MIN_DIA / 2) {
+state.isRunning = false; state.targetSpeed = 0; state.speedMpm = 0; state.isRamping = false;
+document.getElementById('inp-speed').value = 0;
+document.getElementById('disp-speed-val').textContent = "0";
+coilIn.userData.rCurMm = CONFIG.REAL_MIN_DIA / 2;
+} else { coilIn.userData.rCurMm = newRInMm; }
+
+if (!state.isStripBroken) {
+let areaOutMm2 = Math.PI * (coilOut.userData.rCurMm ** 2); areaOutMm2 += volMm3 / state.stripWidthMm;
+coilOut.userData.rCurMm = Math.sqrt(areaOutMm2 / Math.PI);
+}
+}
+const getRPM = (v, rMm) => (rMm > 0 && v > 0) ? (v / (Math.PI * (rMm*2/1000))) : 0;
+state.physics.rpmIn = getRPM(vInMpm, state.objects.coilIn.userData.rCurMm);
+state.physics.rpmOut = getRPM(vOutMpm, state.objects.coilOut.userData.rCurMm);
+state.physics.rpmWr = getRPM(vOutMpm, CONFIG.WR_DIA_MM / 2);
+}
+}
+
+class InputHandler {
+constructor(world, state, appCallback) {
+this.world = world; this.state = state; this.appCallback = appCallback;
+this.raycaster = new THREE.Raycaster(); this.mouse = new THREE.Vector2();
+this.transformControl = new TransformControls(world.camera, world.renderer.domElement);
+this.transformControl.addEventListener('dragging-changed', e => world.orbit.enabled = !e.value);
+this.transformControl.showZ = false; world.scene.add(this.transformControl);
+this.bindEvents();
+}
+bindEvents() {
+this.world.renderer.domElement.addEventListener('pointerdown', e => this.onPointerDown(e));
+window.addEventListener('keydown', e => this.onKeyDown(e));
+}
+onPointerDown(event) {
+const rect = this.world.renderer.domElement.getBoundingClientRect();
+this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+this.raycaster.setFromCamera(this.mouse, this.world.camera);
+if (this.state.markingMode) {
+const strips = [this.appCallback.stripManager.stripIn, this.appCallback.stripManager.stripOut];
+const hits = this.raycaster.intersectObjects(strips, false);
+if (hits.length > 0) {
+const hit = hits[0];
+const zone = hit.object.userData.zone;
+this.appCallback.markingSystem.addMark(hit.point, zone);
+return;
+}
+}
+const interactables = [];
+[this.state.objects.coilIn, this.state.objects.coilOut, ...this.state.objects.guides, ...this.state.objects.auxiliaries].forEach(g => {
+if (g) { if (g.isMesh || g.isGroup) interactables.push(g); else g.traverse(child => { if(child.isMesh) interactables.push(child); }); }
+});
+const intersects = this.raycaster.intersectObjects(interactables, true);
+if (intersects.length > 0) {
+let target = intersects[0].object;
+while(target.parent && target.parent !== this.world.scene && !target.userData.type && !target.userData.isUnit) target = target.parent;
+if (target.userData.type === 'housing_part' && target.parent) target = target.parent;
+if(this.state.selectedObj !== target) { this.selectObject(target); }
+} else if(!this.transformControl.dragging) { this.selectObject(null); }
+}
+selectObject(mesh) {
+this.state.selectedObj = mesh;
+if (mesh) { this.transformControl.attach(mesh); } else { this.transformControl.detach(); }
+UIManager.updateSelectionUI(mesh);
+}
+onKeyDown(event) {
+if ((event.key === 'Delete' || event.key === 'Backspace')) {
+if (this.state.selectedObj) {
+const type = this.state.selectedObj.userData.type;
+if (type === 'guide') { this.appCallback.removeGuide(this.state.selectedObj); this.selectObject(null); }
+else if (type === 'aux') { this.appCallback.removeAuxObject(this.state.selectedObj); this.selectObject(null); }
+}
+}
+}
+}
+
+class UIManager {
+static init(state, app) {
+const btnStart = document.getElementById('btn-start');
+if(btnStart) btnStart.onclick = () => {
+state.isRunning = !state.isRunning;
+state.isRamping = true;
+state.rampStartTime = performance.now() / 1000;
+state.rampStartSpeed = state.speedMpm;
+state.rampTotalTime = parseFloat(document.getElementById('inp-ramp-time').value);
+
+if(state.isRunning) {
+state.targetSpeed = parseInt(document.getElementById('inp-speed').value);
+state.rampTargetSpeed = state.targetSpeed;
+btnStart.innerHTML = '<i class="fa-solid fa-stop"></i> 運転停止 (STOP)';
+btnStart.classList.remove('btn-primary'); btnStart.classList.add('btn-stop');
+} else {
+state.targetSpeed = 0; state.rampTargetSpeed = 0;
+btnStart.innerHTML = '<i class="fa-solid fa-play"></i> 運転開始 (START)';
+btnStart.classList.remove('btn-stop'); btnStart.classList.add('btn-primary');
+}
+};
+
+const btnReset = document.getElementById('btn-reset');
+if(btnReset) btnReset.onclick = () => app.resetMill();
+
+const btnExport = document.getElementById('btn-export');
+if(btnExport) btnExport.onclick = () => app.exportConfiguration();
+
+const btnAddGuide = document.getElementById('btn-add-guide');
+if(btnAddGuide) btnAddGuide.onclick = () => app.addGuide(-45, 10);
+
+const btnAddAux = document.getElementById('btn-add-aux');
+if(btnAddAux) btnAddAux.onclick = () => app.addAuxObject(10, 10, 10, 0, 50);
+
+const btnBreak = document.getElementById('btn-break');
+if(btnBreak) btnBreak.onclick = () => {
+if(!state.isRunning) return alert("運転中のみ実行可能です");
+if(state.isStripBroken) return; 
+
+state.isStripBroken = true;
+state.breakSignalTime = performance.now() / 1000;
+state.breakLagSeconds = parseFloat(document.getElementById('inp-break-lag').value);
+
+btnBreak.disabled = true;
+btnBreak.textContent = "信号発信済み (SIGNAL SENT)";
+btnBreak.classList.add('active');
+document.getElementById('break-status-msg').style.display = 'block';
+};
+
+const inpSpeed = document.getElementById('inp-speed');
+if(inpSpeed) inpSpeed.oninput = e => {
+document.getElementById('disp-speed-val').textContent = e.target.value;
+if(state.isRunning && !state.isRamping) state.targetSpeed = parseInt(e.target.value);
+};
+
+const inpWidth = document.getElementById('inp-width');
+if(inpWidth) inpWidth.oninput = e => {
+    state.stripWidthMm = parseInt(e.target.value);
+    document.getElementById('disp-width-val').textContent = state.stripWidthMm;
+    app.updateCoilGeometry(state.objects.coilIn);
+    app.updateCoilGeometry(state.objects.coilOut);
+};
+
+const inpThIn = document.getElementById('inp-th-in');
+if(inpThIn) inpThIn.oninput = e => state.thInMm = parseFloat(e.target.value);
+
+const inpGap = document.getElementById('inp-gap');
+if(inpGap) inpGap.oninput = e => state.gapMm = parseFloat(e.target.value);
+
+// === 材質選択イベント ===
+const selAlloy = document.getElementById('sel-alloy');
+const selTemper = document.getElementById('sel-temper');
+
+// 合金リストの初期化
+if (selAlloy) {
+const alloys = AluminumDatabase.getAlloyList();
+alloys.forEach(alloy => {
+const opt = document.createElement('option');
+opt.value = alloy;
+opt.textContent = AluminumDatabase.getAlloyName(alloy);
+if (alloy === state.materialAlloy) opt.selected = true;
+selAlloy.appendChild(opt);
+});
+
+selAlloy.onchange = e => {
+state.materialAlloy = e.target.value;
+this.updateTemperList(state);
+this.updateMaterialInfo(state);
+};
+}
+
+// 質別リストの更新
+this.updateTemperList(state);
+
+if (selTemper) {
+selTemper.onchange = e => {
+state.materialTemper = e.target.value;
+this.updateMaterialInfo(state);
+};
+}
+
+// 初期表示
+this.updateMaterialInfo(state);
+
+const chkCoolant = document.getElementById('chk-coolant');
+if(chkCoolant) chkCoolant.onchange = e => state.coolantOn = e.target.checked;
+
+// クーラント詳細設定
+const inpCoolantFlow = document.getElementById('inp-coolant-flow');
+if(inpCoolantFlow) inpCoolantFlow.oninput = e => {
+const val = parseInt(e.target.value);
+state.coolantFlowRate = val / 100.0;
+document.getElementById('disp-flow-val').textContent = val;
+};
+
+const inpCoolantVelocity = document.getElementById('inp-coolant-velocity');
+if(inpCoolantVelocity) inpCoolantVelocity.oninput = e => {
+const val = parseInt(e.target.value);
+state.coolantVelocity = val / 100.0;
+document.getElementById('disp-velocity-val').textContent = val;
+};
+
+const inpCoolantAngle = document.getElementById('inp-coolant-angle');
+if(inpCoolantAngle) inpCoolantAngle.oninput = e => {
+const val = parseInt(e.target.value);
+state.coolantExitAngle = val;
+document.getElementById('disp-angle-val').textContent = val;
+};
+
+const chkMarkingMode = document.getElementById('chk-marking-mode');
+if(chkMarkingMode) chkMarkingMode.onchange = e => { state.markingMode = e.target.checked; document.body.style.cursor = state.markingMode ? 'crosshair' : 'default'; };
+
+const chkThermal = document.getElementById('chk-thermal');
+if(chkThermal) chkThermal.onchange = e => state.showThermal = e.target.checked;
+
+const chkCenter = document.getElementById('chk-center');
+if(chkCenter) chkCenter.onchange = e => state.flatness.center = e.target.checked;
+
+const chkEdge = document.getElementById('chk-edge');
+if(chkEdge) chkEdge.onchange = e => state.flatness.edge = e.target.checked;
+
+const chkQuarter = document.getElementById('chk-quarter');
+if(chkQuarter) chkQuarter.onchange = e => state.flatness.quarter = e.target.checked;
+
+const inpShapeAmp = document.getElementById('inp-shape-amp');
+if(inpShapeAmp) inpShapeAmp.oninput = e => state.flatness.intensity = parseInt(e.target.value) / 100.0;
+
+const inpShapeFreq = document.getElementById('inp-shape-freq');
+if(inpShapeFreq) inpShapeFreq.oninput = e => state.flatness.frequency = parseInt(e.target.value) / 10.0;
+
+document.getElementById('sel-dia').oninput = (e) => {
+const mesh = state.selectedObj; if(!mesh) return;
+const dMm = parseFloat(e.target.value);
+if(dMm > 0) {
+const dUnit = dMm * CONFIG.MM_TO_UNIT;
+if(mesh.userData.type === 'coil') { mesh.userData.rCurMm = dMm/2; app.updateCoilGeometry(mesh); }
+else { mesh.userData.diaMm = dMm; mesh.children.forEach(c => { if(c.geometry.type === 'CylinderGeometry') c.scale.set(dUnit, SC.WIDTH, dUnit); }); }
+}
+};
+const updateAuxScale = () => {
+const mesh = state.selectedObj; if(mesh && mesh.userData.type === 'aux') {
+const w = parseFloat(document.getElementById('sel-aux-w').value);
+const h = parseFloat(document.getElementById('sel-aux-h').value);
+const d = parseFloat(document.getElementById('sel-aux-d').value);
+mesh.scale.set(w, h, d);
+}
+};
+document.getElementById('sel-aux-w').oninput = updateAuxScale; document.getElementById('sel-aux-h').oninput = updateAuxScale; document.getElementById('sel-aux-d').oninput = updateAuxScale;
+document.getElementById('sel-aux-op').oninput = (e) => {
+const mesh = state.selectedObj;
+const setOp = (m) => { if (m.material) { m.material.transparent = true; m.material.opacity = parseInt(e.target.value) / 100; } };
+if(mesh) { if (mesh.isGroup) mesh.traverse(c => { if(c.isMesh) setOp(c); }); else setOp(mesh); }
+};
+document.getElementById('sel-aux-col').oninput = (e) => {
+const mesh = state.selectedObj; const setCol = (m) => { if(m.material) m.material.color.set(e.target.value); };
+if(mesh) { if (mesh.isGroup) mesh.traverse(c => { if(c.isMesh) setCol(c); }); else setCol(mesh); }
+};
+
+const toggleUserData = (key) => { if(state.selectedObj) { state.selectedObj.userData[key] = (state.selectedObj.userData[key] === 'over') ? 'under' : 'over'; UIManager.updateSelectionUI(state.selectedObj); } };
+document.getElementById('btn-toggle-pass').onclick = () => {
+const t = state.selectedObj.userData.type;
+if(t === 'guide') toggleUserData('passType'); if(t === 'coil') toggleUserData('winding');
+};
+document.getElementById('btn-delete-obj').onclick = () => {
+if (state.selectedObj) {
+const type = state.selectedObj.userData.type;
+if (type === 'guide') { app.removeGuide(state.selectedObj); } else if (type === 'aux') { app.removeAuxObject(state.selectedObj); }
+app.inputHandler.selectObject(null);
+}
+};
+}
+
+static updateTemperList(state) {
+const selTemper = document.getElementById('sel-temper');
+if (!selTemper) return;
+selTemper.innerHTML = '';
+const tempers = AluminumDatabase.getTemperList(state.materialAlloy);
+tempers.forEach(temper => {
+const props = AluminumDatabase.getMaterialProperties(state.materialAlloy, temper);
+const opt = document.createElement('option');
+opt.value = temper;
+opt.textContent = `${temper} (${props.desc})`;
+if (temper === state.materialTemper) opt.selected = true;
+selTemper.appendChild(opt);
+});
+if (!tempers.includes(state.materialTemper) && tempers.length > 0) {
+state.materialTemper = tempers[0];
+selTemper.value = tempers[0];
+}
+}
+
+static updateMaterialInfo(state) {
+const props = AluminumDatabase.getMaterialProperties(state.materialAlloy, state.materialTemper);
+const k0Disp = document.getElementById('disp-k0');
+if (k0Disp) k0Disp.textContent = props.k0.toFixed(0);
+}
+
+static updateRealtime(state) {
+const phys = state.physics;
+const setText = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+setText('disp-red', phys.reduction.toFixed(1)); setText('val-vin', phys.vInMpm.toFixed(0));
+setText('val-vout', phys.vOutMpm.toFixed(0)); setText('val-len', state.distWoundM.toFixed(1));
+setText('val-dia-in', (state.objects.coilIn.userData.rCurMm * 2).toFixed(0));
+setText('val-rpm-in', phys.rpmIn.toFixed(1));
+setText('val-dia-out', (state.objects.coilOut.userData.rCurMm * 2).toFixed(0));
+setText('val-rpm-out', phys.rpmOut.toFixed(1)); setText('val-rpm-wr', phys.rpmWr.toFixed(1));
+setText('disp-force', phys.rollingForceTon.toFixed(0)); // Show Force
+}
+
+static updateSelectionUI(mesh) {
+const header = document.getElementById('header-selection'); const body = document.getElementById('body-selection');
+const nameHeader = document.getElementById('sel-name-header'); const elDriveInfo = document.getElementById('sel-info-drive');
+const elDriveVal = document.getElementById('sel-drive-val');
+const grpStandard = document.getElementById('ctrl-standard-opts'); const grpAux = document.getElementById('ctrl-aux-opts');
+const grpAuxSize = document.getElementById('ctrl-aux-size'); const grpPass = document.getElementById('ctrl-pass-opts');
+const btnDel = document.getElementById('btn-delete-obj');
+if (mesh) {
+header.style.display = 'flex'; header.classList.add('active'); body.classList.add('show');
+const name = mesh.userData.name || 'Object';
+document.getElementById('sel-name').textContent = name; nameHeader.textContent = name;
+const type = mesh.userData.type;
+document.getElementById('sel-type').textContent = type.toUpperCase();
+const isAux = (type === 'aux'); const isHousing = (type === 'housing_unit'); const isGuideOrCoil = (type === 'guide' || type === 'coil');
+if (mesh.userData.driveType) {
+elDriveInfo.style.display = 'block'; const d = mesh.userData.driveType;
+elDriveVal.textContent = (d === 'driven') ? 'MOTOR (自力)' : 'FREE (連れ回り)';
+elDriveVal.style.color = (d === 'driven') ? '#d35400' : '#27ae60';
+} else { elDriveInfo.style.display = 'none'; }
+grpStandard.style.display = isGuideOrCoil ? 'block' : 'none';
+grpAux.style.display = (isAux || isHousing) ? 'block' : 'none';
+grpAuxSize.style.display = isAux ? 'block' : 'none';
+grpPass.style.display = isGuideOrCoil ? 'block' : 'none';
+btnDel.style.display = (type === 'guide' || isAux) ? 'block' : 'none';
+if (isAux) {
+document.getElementById('sel-aux-w').value = mesh.scale.x.toFixed(1);
+document.getElementById('sel-aux-h').value = mesh.scale.y.toFixed(1);
+document.getElementById('sel-aux-d').value = mesh.scale.z.toFixed(1);
+}
+if (isAux || isHousing) {
+let sampleMat = mesh.material;
+if (!sampleMat && mesh.children.length > 0) sampleMat = mesh.children[0].material;
+if (sampleMat) {
+document.getElementById('sel-aux-op').value = Math.round((sampleMat.opacity || 1.0) * 100);
+document.getElementById('sel-aux-col').value = '#' + sampleMat.color.getHexString();
+}
+}
+if (isGuideOrCoil) {
+let currentDiaMm = (type === 'coil') ? mesh.userData.rCurMm * 2 : mesh.userData.diaMm;
+document.getElementById('sel-dia').value = Math.round(currentDiaMm);
+const passLabel = document.getElementById('lbl-pass');
+if(type === 'guide') { passLabel.textContent = `現在: ${mesh.userData.passType === 'over' ? 'OVER' : 'UNDER'}`; }
+else if(type === 'coil') { passLabel.textContent = `現在: ${mesh.userData.winding === 'over' ? 'OVER' : 'UNDER'}`; }
+}
+} else { header.style.display = 'none'; body.classList.remove('show'); }
+}
+}
+
+class MillApp {
+constructor() {
+this.state = new SimulationState();
+this.clock = new THREE.Clock();
+this.curveEditor = new CurveEditor('curve-canvas', this.state);
+this.world = new World();
+this.stripManager = new StripManager(this.world.scene, this.state);
+this.markingSystem = new MarkingSystem(this.world.scene, this.state, this.stripManager);
+this.oilSystem = new OilSystem(this.world.scene, this.state);
+this.inputHandler = new InputHandler(this.world, this.state, this);
+this.buildScene(); this.initGuides();
+UIManager.init(this.state, this);
+this.animate();
+}
+buildScene() {
+const { scene } = this.world;
+const housingData = Factory.createHousingUnit(scene);
+this.state.objects.auxiliaries.push(housingData.group);
+const floor = Factory.createFloor(scene);
+this.state.objects.auxiliaries.push(floor);
+const mat = MaterialStore.getMaterial('housing');
+const chockData = Factory.createChocks(scene, housingData.housingGap, mat);
+this.state.objects.chocks = chockData.struct;
+this.state.objects.auxiliaries.push(...chockData.meshes);
+const wrY = SC.WR_DIA/2 + 0.5; const brY = wrY + SC.WR_DIA/2 + SC.BR_DIA/2;
+const rolls = this.state.objects.millRolls;
+rolls.brTop = Factory.createRoll('バックアップロール(上)', SC.BR_DIA, 0, brY, true, 'free');
+rolls.brBot = Factory.createRoll('バックアップロール(下)', SC.BR_DIA, 0, -brY, true, 'free');
+rolls.wrTop = Factory.createRoll('ワークロール(上)', SC.WR_DIA, 0, wrY, true, 'driven');
+rolls.wrBot = Factory.createRoll('ワークロール(下)', SC.WR_DIA, 0, -wrY, true, 'driven');
+Object.values(rolls).forEach(r => scene.add(r));
+this.state.objects.coilIn = Factory.createCoil('入側コイル', CONFIG.REAL_MAX_DIA/2 * CONFIG.MM_TO_UNIT, -66, -25, true);
+this.state.objects.coilOut = Factory.createCoil('出側コイル', CONFIG.REAL_MIN_DIA/2 * CONFIG.MM_TO_UNIT, 60, -20, false);
+scene.add(this.state.objects.coilIn); scene.add(this.state.objects.coilOut);
+this.updateCoilGeometry(this.state.objects.coilIn); this.updateCoilGeometry(this.state.objects.coilOut);
+}
+initGuides() {
+const configs = [[-33.9, -2.9, 'over', 100], [-31.8, -2.3, 'under', 100], [-29.7, -3.1, 'over', 100], [-23.2, -3.5, 'over', 100], [-21, -2.9, 'under', 100], [-19.1, -3.5, 'over', 100], [-46.8, -3.6, 'over', 200], [21.5, -1.2, 'over', 180], [35, -5, 'over', 300]];
+configs.forEach(c => this.addGuideWithPass(c[0], c[1], c[2], c[3] || 200));
+}
+addGuideWithPass(x, y, passType, diaMm) {
+const diaUnit = (diaMm || CONFIG.GUIDE_DIA_MM) * CONFIG.MM_TO_UNIT;
+const mesh = Factory.createRoll('ガイドロール', diaUnit, x, y, false, 'free');
+mesh.userData.passType = passType;
+this.state.objects.guides.push(mesh); this.world.scene.add(mesh);
+}
+addGuide(x, y) {
+this.addGuideWithPass(x, y, 'over');
+const newGuide = this.state.objects.guides[this.state.objects.guides.length-1];
+this.inputHandler.selectObject(newGuide);
+}
+removeGuide(mesh) {
+this.world.scene.remove(mesh);
+this.state.objects.guides = this.state.objects.guides.filter(g => g !== mesh);
+}
+addAuxObject(w, h, d, x, y) {
+const mesh = Factory.createAuxObject('付帯設備(Box)', w, h, d, x, y);
+this.state.objects.auxiliaries.push(mesh); this.world.scene.add(mesh);
+this.inputHandler.selectObject(mesh);
+}
+removeAuxObject(mesh) {
+this.world.scene.remove(mesh);
+if(mesh.geometry) mesh.geometry.dispose(); if(mesh.material) mesh.material.dispose();
+this.state.objects.auxiliaries = this.state.objects.auxiliaries.filter(a => a !== mesh);
+}
+resetMill() {
+this.state.isRunning = false; this.state.speedMpm = 0; this.state.targetSpeed = 300;
+this.state.isRamping = false;
+this.state.distWoundM = 0;
+// Reset Break
+this.state.isStripBroken = false;
+this.state.isEmergencyStopping = false;
+this.state.accumulatedFeedAfterBreakUnit = 0;
+this.state.exitTailDistUnit = 0;
+
+// Reset Thermal
+const resetThermal = (obj) => {
+    if(obj.userData && obj.userData.thermalData) {
+        obj.userData.thermalData.reset();
+        if(obj.userData.barrelMesh.material) obj.userData.barrelMesh.material.emissiveIntensity = 0;
+    }
+};
+Object.values(this.state.objects.millRolls).forEach(r => resetThermal(r));
+this.state.objects.guides.forEach(g => resetThermal(g));
+
+const btnBreak = document.getElementById('btn-break');
+btnBreak.disabled = false;
+btnBreak.classList.remove('active');
+btnBreak.innerHTML = '<i class="fa-solid fa-bolt"></i> ストリップ破断 信号入力';
+document.getElementById('break-status-msg').style.display = 'none';
+
+document.getElementById('inp-speed').value = 300;
+document.getElementById('disp-speed-val').textContent = "300";
+const btn = document.getElementById('btn-start');
+btn.innerHTML = '<i class="fa-solid fa-play"></i> 運転開始 (START)'; btn.classList.remove('btn-stop'); btn.classList.add('btn-primary');
+const cin = this.state.objects.coilIn; const cout = this.state.objects.coilOut;
+cin.userData.rCurMm = CONFIG.REAL_MAX_DIA / 2; cout.userData.rCurMm = CONFIG.REAL_MIN_DIA / 2;
+cin.rotation.z = 0; cout.rotation.z = 0;
+this.state.objects.guides.forEach(g => g.rotation.z = 0);
+this.updateCoilGeometry(cin); this.updateCoilGeometry(cout);
+if(this.state.selectedObj && this.state.selectedObj.userData.type === 'coil') { UIManager.updateSelectionUI(this.state.selectedObj); }
+this.markingSystem.clearAll();
+}
+updateCoilGeometry(group) {
+const rCurUnit = group.userData.rCurMm * CONFIG.MM_TO_UNIT; const rCoreUnit = SC.CORE_R;
+const rOuter = Math.max(rCurUnit, rCoreUnit + 0.01);
+const wUnit = this.state.stripWidthMm * CONFIG.MM_TO_UNIT; // Use strip Width
+group.children[0].scale.set(rOuter, wUnit, rOuter); group.children[1].scale.set(rCoreUnit, wUnit, rCoreUnit);
+const ringGeo = new THREE.RingGeometry(rCoreUnit, rOuter, 64);
+group.children[2].geometry.dispose(); group.children[3].geometry.dispose();
+group.children[2].geometry = ringGeo; group.children[3].geometry = ringGeo;
+group.children[2].position.z = -wUnit / 2;
+group.children[3].position.z = wUnit / 2;
+}
+
+// --- PHYSICS-BASED THERMAL VISUALIZATION ---
+updateThermalVisualization(delta) {
+const isThermalOn = this.state.showThermal;
+
+// 1. Force Calc
+const force = this.state.physics.rollingForceTon; 
+const speedRatio = Math.min(1.0, this.state.physics.vOutMpm / 1500.0);
+
+// Base Friction Heat (Load independent part, just tension/rotation) 
+const tensionHeatBase = speedRatio * 0.005; 
+
+// Load Heat (Dependent on Rolling Force)
+const loadHeatBase = (force / 1000.0) * speedRatio * 0.08; 
+
+// Cooling (Air vs Water) - Very Slow
+let cooling = 0.004; 
+if (this.state.coolantOn) cooling = 0.04; 
+
+// Diffusion
+const diffusion = 0.05; 
+
+// Helper to update roll
+const processRoll = (roll, inputs) => {
+    if (!roll.userData.thermalData) return;
+    const mat = roll.userData.barrelMesh.material[0];
+    if (mat) {
+        mat.emissiveIntensity = isThermalOn ? 1.0 : 0.0;
+    }
+    if (!this.state.isRunning && this.state.speedMpm < 10) {
+        roll.userData.thermalData.update(delta, [], diffusion, cooling);
+    } else {
+        roll.userData.thermalData.update(delta, inputs, diffusion, cooling);
+    }
+};
+
+// 2. Heat Profile Mapping
+// Barrel Width = CONFIG.REAL_WIDTH (1800mm)
+const barrelW = CONFIG.REAL_WIDTH;
+const stripW = this.state.stripWidthMm;
+
+// Determine start/end UVs (0.0 - 1.0) for the strip centered on the roll
+const ratio = stripW / barrelW;
+const startUV = 0.5 - (ratio / 2);
+const endUV = 0.5 + (ratio / 2);
+
+// --- A. WORK ROLLS (WR) ---
+// Heat Source 1: Strip Contact (Flat heat across strip width)
+// Heat Source 2: BR Contact (Flat heat across barrel width)
+const wrInputs = [
+    { start: startUV, end: endUV, intensity: loadHeatBase + tensionHeatBase }, // Strip Heat
+    { start: 0.1, end: 0.9, intensity: loadHeatBase * 0.2 } // Friction with BR
+];
+processRoll(this.state.objects.millRolls.wrTop, wrInputs);
+processRoll(this.state.objects.millRolls.wrBot, wrInputs);
+
+// --- B. BACKUP ROLLS (BR) ---
+// BUR supports the WR. Same Load. High Heat Generation at Nip.
+// Heat Input = High (simulating contact with hot/loaded WR)
+const brInputs = [
+    { start: 0.1, end: 0.9, intensity: loadHeatBase * 0.9 } // Significant Heat from WR
+];
+processRoll(this.state.objects.millRolls.brTop, brInputs);
+processRoll(this.state.objects.millRolls.brBot, brInputs);
+
+// --- C. GUIDE ROLLS ---
+// Only Strip Zone
+const guideInputs = [
+    { start: startUV, end: endUV, intensity: tensionHeatBase }
+];
+this.state.objects.guides.forEach(g => {
+    processRoll(g, guideInputs);
+});
+}
+
+updateVisuals(delta) {
+const rolls = this.state.objects.millRolls;
+const wrR = rolls.wrTop.children[0].scale.x / 2; const brR = rolls.brTop.children[0].scale.x / 2;
+const rollYOffset = (this.state.gapMm * CONFIG.MM_TO_UNIT) / 2;
+rolls.wrTop.position.y = rollYOffset + wrR; rolls.wrBot.position.y = -(rollYOffset + wrR);
+rolls.brTop.position.y = rollYOffset + wrR*2 + brR; rolls.brBot.position.y = -(rollYOffset + wrR*2 + brR);
+const chocks = this.state.objects.chocks;
+const setY = (mesh, y) => { mesh.left.position.y = y; mesh.right.position.y = y; };
+setY(chocks.wrTop, rolls.wrTop.position.y); setY(chocks.wrBot, rolls.wrBot.position.y);
+setY(chocks.brTop, rolls.brTop.position.y); setY(chocks.brBot, rolls.brBot.position.y);
+const unitsPerMeter = 1000 * CONFIG.MM_TO_UNIT;
+const vInMps = this.state.physics.vInMpm / 60.0; const vOutMps = this.state.physics.vOutMpm / 60.0;
+const vInUnitPerSec = vInMps * unitsPerMeter; const vOutUnitPerSec = vOutMps * unitsPerMeter;
+const wrRot = (vOutUnitPerSec * delta) / wrR;
+let wrIsRotating = false;
+if(this.state.speedMpm > 0) { rolls.wrTop.rotation.z += wrRot; rolls.wrBot.rotation.z -= wrRot; wrIsRotating = true; }
+if (wrIsRotating) { rolls.brTop.rotation.z -= wrRot; rolls.brBot.rotation.z += wrRot; }
+const rotateObj = (obj, speedUnitPerSec, isCoil) => {
+const r = isCoil ? obj.userData.rCurMm * CONFIG.MM_TO_UNIT : (obj.children.length > 0 ? obj.children[0].scale.x/2 : 1);
+let dir = 1; if (isCoil) dir = obj.userData.winding === 'over' ? -1 : 1; else dir = obj.userData.passType === 'over' ? -1 : 1;
+const isDriven = obj.userData.driveType === 'driven'; const isFree = obj.userData.driveType === 'free';
+if (isDriven || (isFree && Math.abs(speedUnitPerSec) > 0.001)) { obj.rotation.z += dir * (speedUnitPerSec * delta / r); }
+};
+rotateObj(this.state.objects.coilIn, vInUnitPerSec, true);
+rotateObj(this.state.objects.coilOut, vOutUnitPerSec, true);
+this.state.objects.guides.forEach(g => {
+const localV = (g.position.x < 0) ? vInUnitPerSec : vOutUnitPerSec;
+rotateObj(g, localV, false);
+});
+if (this.state.isRunning) {
+this.updateCoilGeometry(this.state.objects.coilIn); this.updateCoilGeometry(this.state.objects.coilOut);
+if(this.state.selectedObj && this.state.selectedObj.userData.type === 'coil') { UIManager.updateSelectionUI(this.state.selectedObj); }
+}
+
+// Thermal Update
+this.updateThermalVisualization(delta);
+}
+exportConfiguration() {
+let code = "// Export Config Log\n";
+const guides = this.state.objects.guides.sort((a,b) => a.position.x - b.position.x);
+guides.forEach(g => {
+const x = parseFloat(g.position.x.toFixed(1)); const y = parseFloat(g.position.y.toFixed(1));
+const pass = g.userData.passType; const dia = Math.round(g.userData.diaMm);
+code += `Guide: Pos(${x},${y}), Pass:${pass}, Dia:${dia}\n`;
+});
+this.state.objects.auxiliaries.forEach(a => {
+if(a.userData.type === 'aux') {
+const x = parseFloat(a.position.x.toFixed(1)); const y = parseFloat(a.position.y.toFixed(1));
+const w = parseFloat(a.scale.x.toFixed(1)); const h = parseFloat(a.scale.y.toFixed(1)); const d = parseFloat(a.scale.z.toFixed(1));
+const col = '#' + a.material.color.getHexString(); const op = a.material.opacity.toFixed(2);
+code += `AuxBox: Pos(${x},${y}), Size(${w},${h},${d}), Color:${col}, Op:${op}\n`;
+} else if (a.userData.type === 'housing_unit') {
+const x = parseFloat(a.position.x.toFixed(1));
+code += `HousingUnit: PosX(${x})\n`;
+}
+});
+console.log(code); alert("ブラウザのコンソール(F12)に設定を出力しました");
+}
+animate() {
+requestAnimationFrame(() => this.animate());
+const delta = this.clock.getDelta();
+MillPhysics.update(this.state, this.curveEditor, delta);
+this.updateVisuals(delta);
+this.stripManager.updatePaths();
+this.markingSystem.update(delta);
+this.oilSystem.update();
+UIManager.updateRealtime(this.state);
+this.world.render();
+}
+}
+new MillApp();
+</script>
+
+</body>
+</html>
